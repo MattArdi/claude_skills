@@ -7,13 +7,13 @@ Collects everything the review needs from the user, so it can run without stoppi
   1. Start2 entity and role: known Start2 entities found, and any other "Start2" names to confirm.
   2. Outside documents the contract names (general conditions, bid, policies, links): can the user supply them?
   3. Plain-language explanations: explain legal terms and clause codes where used? (summary.explain_terms)
-  4. Purpose of the review: Pre-signature, Signed or Renewal (rubric section 1a).
-  5. Only when the file has comments: should they be considered? (summary.consider_comments)
+  4. Only when the file has comments: should they be considered? (summary.consider_comments)
 Text in another language is not mentioned at intake; it is flagged on the Checks sheet (rubric section 0).
-Prints a draft of the questions only. Claude fills the bracketed prompts (the role guess, documents the patterns missed,
-the purpose guess) inside the questions and deletes the brackets, then sends the questions as one message with nothing
+Every contract is treated as not yet signed, so the purpose of the review is not asked.
+Prints a draft of the questions only. Claude fills the bracketed prompts (the role guess, documents the patterns missed)
+inside the questions and deletes the brackets, then sends the questions as one message with nothing
 else: no introduction, no first-read summary or observations, no notes, no closing line. It waits for the answer and
-records it in review.json (summary.purpose, summary.explain_terms, summary.consider_comments, documents_not_supplied).
+records it in review.json (summary.explain_terms, summary.consider_comments, documents_not_supplied).
 """
 import json
 import re
@@ -27,11 +27,6 @@ from run_checks import ANNEX_HEAD, ANNEX_PLURAL, ANNEX_REF, doc_refs  # noqa: E4
 UPPER = re.compile(r"START2(?:\s+[A-Z0-9&.,'()-]+){0,4}")  # cover pages often print the name in capitals
 EDGE = {"address", "about", "sent", "to", "a", "b", "c", "d", "the", "our", "and", "of", "company"}
 TRIGGER = re.compile(r"^(?:apply to|forms? part|incorporated|as amended|available|constitutes?|shall form|forms? (?:an? )?integral)", re.I)  # wording, not a document name
-PURPOSES = {  # meaning of each purpose (rubric section 1a); not printed in the questions
-    "Pre-signature": "not signed yet; findings become requests to the counterparty before signing",
-    "Signed": "already signed; findings become checks and records for the current contract",
-    "Renewal": "signed, with a renewal or new version coming; findings become requests for the next version",
-}
 
 
 def core(name):
@@ -77,8 +72,6 @@ def main(doc_path, ent_path=None):
         if not heads:
             for m in ANNEX_PLURAL.finditer(p["text"]):
                 docs.setdefault(m.group(1).lower(), (f"{m.group(1)} (cited, none attached)", set()))[1].add(p["page"])
-    signed = bool(re.search(r"\b(?:signed|signature)\b.{0,80}\b20\d\d\b", " ".join(p["text"] for p in doc["pages"]), re.I | re.S))
-
     comments = doc.get("comments") or []
 
     def pp(pages):
@@ -92,10 +85,9 @@ def main(doc_path, ent_path=None):
         out.append(f"   - {name} ({pp(pages)})")
     out.append("   [Remove names that are attached or are only statutes or arbitration rules; add any the patterns missed.]")
     out += ["", "3. Should legal terms be explained in plain words where they are used? (Yes or No)"]
-    out += ["", "4. Purpose: Pre-signature, Signed or Renewal?" + (" [The contract looks signed: say which you guess.]" if signed else " [Say which you guess.]")]
     if comments:
         authors = ", ".join(sorted({c.get("author") or "unknown" for c in comments}))
-        out += ["", f"5. Should the {len(comments)} comment(s) in the file (by {authors}) be considered? (Yes or No)"]
+        out += ["", f"4. Should the {len(comments)} comment(s) in the file (by {authors}) be considered? (Yes or No)"]
     print("\n".join(out))
 
 

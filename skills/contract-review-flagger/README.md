@@ -22,19 +22,16 @@ It is a screen against Start2's own standards, not legal advice. Every Critical 
 | Start2's template comes back with changes | See exactly where it now differs from the standard. |
 | Before signing | Catch blanks, wrong dates, wrong entity names and missing annexes, which are hard to fix after signature. |
 | A government or funder contract | Flag audit, clawback, payment and termination terms typical of public bodies, and list the general conditions they refer to. |
-| A contract is already signed | Understand Start2's exposure and the obligations to keep track of during delivery. |
-| A renewal is coming | Get a list of points to raise with the client in the next version. |
 
 It works on English contracts where Start2 delivers a service or programme. The contract can be a PDF (including scanned pages) or a Word file.
 
 ## How a review works
 
 1. **You share the contract.** Upload it and ask for a review.
-2. **You answer four quick questions (five if the file has comments).** Before starting, the tool sends one message asking:
+2. **You answer three quick questions (four if the file has comments).** Before starting, the tool sends one message asking:
    - which Start2 company is signing, and in what role;
    - whether you can send any documents the contract mentions but that are not attached (for example general conditions or the original proposal);
    - whether legal terms should be explained in plain words (useful for readers who are not lawyers);
-   - the purpose of the review: before signing, already signed, or ahead of a renewal;
    - if the file has reviewer comments, whether they should be considered (as proposals, never as contract text) or ignored.
 
    After your reply it does not stop to ask anything else.
@@ -42,7 +39,7 @@ It works on English contracts where Start2 delivers a service or programme. The 
 4. **It checks its own work.** Every quote is matched word for word against the contract, and the ratings are checked against the rating rules.
 5. **You receive the workbook,** with a short summary of the most important points.
 
-The purpose you give changes how actions are worded: before signing, they are requests to the client; after signing, they are checks and records to keep; for a renewal, they are points for the next version.
+Every contract is treated as not yet signed, so every action is a change to ask for before signing.
 
 ## How issues are rated
 
@@ -80,10 +77,8 @@ A guide to the workbook: what each sheet and column means, and the rating scale.
 | Item | What it shows |
 |---|---|
 | Contract, Source file | The contract reviewed. |
-| Status | Draft or Executed (signed). |
 | Contract type | Service, Funding, Vendor or Other. |
 | Whose paper | Start2's template unchanged, Start2's template changed, or the client's own paper. Filling in the deal details (names, fee, dates, scope) does not count as a change; changing any clause wording does. |
-| Purpose | Before signing, already signed, or renewal, as given at the start. |
 | Comments in the file | Whether reviewer comments in the contract file were considered or ignored, as answered at the start. Blank if there were none. |
 | Standards version | Which version of Start2's standards was used: the file name and the content version from its version history. |
 | Our entity, Our role, Role basis, Counterparty | Which Start2 company is signing, its role, how that was confirmed, and the other party. |

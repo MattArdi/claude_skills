@@ -7,7 +7,7 @@ description: Review a contract against the Start2 Asia contract standards and re
 
 Reads one contract and produces one workbook: Read Me, Summary, Findings, Coverage, Checks, Documents not supplied. Claude does the judgement (mapping clauses, mapping the standard's terms to the contract's own for Suggested language, screening client clauses, writing findings). Scripts do everything that must be exact (reading files, finding blanks and date errors, checking quotes, building the workbook).
 
-Scope today: English contracts where Start2 delivers a service or programme (service, funding or collaboration agreements). Before reviewing, it sends one intake message to confirm the Start2 entity and role, ask for documents the contract names but that were not supplied, ask whether legal terms should be explained in plain words, fix the purpose (Pre-signature, Signed or Renewal) and, when the file has comments, ask whether to consider them. It does not stop again after that.
+Scope today: English contracts where Start2 delivers a service or programme (service, funding or collaboration agreements). Before reviewing, it sends one intake message to confirm the Start2 entity and role, ask for documents the contract names but that were not supplied, ask whether legal terms should be explained in plain words and, when the file has comments, ask whether to consider them. It does not stop again after that. Every contract is treated as not yet signed: findings are requests to make before signing.
 
 ## Files
 
@@ -28,7 +28,7 @@ Scope today: English contracts where Start2 delivers a service or programme (ser
 | `scripts/find_references.py` | Every place a document is named, with clause, page and sentence (for Documents not supplied). |
 | `scripts/plain_language.py` | Lists legal terms and clause codes left unexplained in review.json. |
 | `scripts/subjective.py` | Patterns for subjective standards ("acceptable to Canada", "sole discretion"); used by run_checks and validate_review. |
-| `scripts/intake.py` | Drafts the one intake message: entity and role, documents not supplied, plain-language explanations, purpose, and comments when the file has any; notes other-language text. |
+| `scripts/intake.py` | Drafts the one intake message: entity and role, documents not supplied, plain-language explanations, and comments when the file has any. |
 | `scripts/match_entities.py` | Finds known Start2 entities in the text. |
 | `scripts/validate_review.py` | Schema, severity and quote checks on `review.json`. |
 | `scripts/build_review_workbook.py` | `review.json` to the review workbook; fills Suggested language from the standards and renders **bold** in quotes. |
@@ -45,7 +45,7 @@ Work in a scratch directory `W` (for example `/tmp/review-<contract>/`). `S` is 
 ```
 python3 S/scripts/ingest.py <contract> W
 ```
-- Text PDF or DOCX: `W/document.json` is ready. DOCX tracked changes are counted; deleted text is excluded. DOCX comments and PDF annotation comments are extracted for intake question 5.
+- Text PDF or DOCX: `W/document.json` is ready. DOCX tracked changes are counted; deleted text is excluded. DOCX comments and PDF annotation comments are extracted for intake question 4.
 - Scanned PDF, or pages whose only text is a repeated header or footer over an image (for example an e-signature ID over a scanned annex): the script lists the pages needing vision and writes them as images to `W/pages/`. Read them with the Read tool (20 pages per call), write `W/transcript.json` as `{"1": "page text", ...}`, keep paragraph breaks as blank lines, and re-run with `--transcript W/transcript.json`. Quotes from a transcript cannot be machine-verified: record the page for every quote.
 - If a file is neither PDF, DOCX nor text, say so and stop.
 
@@ -53,10 +53,10 @@ python3 S/scripts/ingest.py <contract> W
 ```
 python3 S/scripts/intake.py W/document.json
 ```
-Skim the contract, then edit the draft (rubric section 1a): put the role and purpose guesses inside their questions, prune the document list and add documents the patterns missed. Send only the numbered questions (entity and role, documents not supplied, plain-language explanations, purpose and, when the file has comments, whether to consider them): no introduction, no first-read summary or observations, no notes, no closing line. Wait for the reply; this is the only time the review stops for the user.
+Skim the contract, then edit the draft (rubric section 1a): put the role guess inside its question, prune the document list and add documents the patterns missed. Send only the numbered questions (entity and role, documents not supplied, plain-language explanations and, when the file has comments, whether to consider them): no introduction, no first-read summary or observations, no notes, no closing line. Wait for the reply; this is the only time the review stops for the user.
 
 ### 2b. Context and role
-Read the contract. Establish status (Draft or Executed), paper, contract type and page types as in `references/rubric.md` section 1. Record the confirmed entity and role in `role_basis` and the purpose in `summary.purpose`. A Buyer or Other role means no standards coverage (rubric section 2, step 5). Ingest any documents the user sent and review them as part of the contract; record the rest in `documents_not_supplied`, with every place each is named (`python3 S/scripts/find_references.py W/document.json "<name>" ... --json`).
+Read the contract. Establish paper, contract type and page types as in `references/rubric.md` section 1. Record the confirmed entity and role in `role_basis`. A Buyer or Other role means no standards coverage (rubric section 2, step 5). Ingest any documents the user sent and review them as part of the contract; record the rest in `documents_not_supplied`, with every place each is named (`python3 S/scripts/find_references.py W/document.json "<name>" ... --json`).
 
 ### 3. Segment and extract
 ```
@@ -80,7 +80,7 @@ Fix every ERROR. Read every WARN: give a `severity_note` for a severity that dif
 ```
 python3 S/scripts/build_review_workbook.py S/references/standards.json W/review.json W/<contract>_review.xlsx
 ```
-Hand over the workbook with a short message: role guess and basis, status, counts by severity, the number of findings to confirm (Critical, High and client clauses), the three to five items that matter most, the documents not supplied, and anything uncertain (scanned pages, role guess, items needing a person). Counts and the to-confirm line are formulas in the workbook; state them as the workbook will show them.
+Hand over the workbook with a short message: role guess and basis, counts by severity, the number of findings to confirm (Critical, High and client clauses), the three to five items that matter most, the documents not supplied, and anything uncertain (scanned pages, role guess, items needing a person). Counts and the to-confirm line are formulas in the workbook; state them as the workbook will show them.
 
 ## Rules
 - No quote, no finding. Quote full sentences and bold the critical words. Scanned quotes are transcriptions: say so.

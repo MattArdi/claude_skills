@@ -6,8 +6,8 @@ Usage:
   build_review_workbook.py <standards.json> --template <out.xlsx>
 
 review.json (all keys optional):
-  summary:  contract, file, status (Draft|Executed), contract_type (Service|Funding|Vendor|Other),
-            paper, purpose (Pre-signature|Signed|Renewal), standards_version, our_entity, our_role (Provider|Buyer|Other), role_basis, counterparty,
+  summary:  contract, file, contract_type (Service|Funding|Vendor|Other),
+            paper, standards_version, our_entity, our_role (Provider|Buyer|Other), role_basis, counterparty,
             defined_terms ({"Start2": "the Contractor", "Company": "Canada"}: the contract's names for the parties),
             explain_terms (true unless false: add "Terms used" lines for unexplained legal terms)
   facts:    [{fact, value, where}]
@@ -133,7 +133,7 @@ def readme(ws):
         ("4. Checks", "The 12 execution checks. A failed check also appears in Findings, once: if the same problem is already a finding, the check points to it. Text in another language is never translated or reviewed; check 5 then reads Cannot verify and a Critical finding asks a fluent reviewer to confirm both versions match."),
         ("5. Documents not supplied", "Every outside document the contract names (general conditions, bids, policies, codes, links) that was not supplied with it. Terms in these documents were not reviewed. Obtain them and re-run the review."),
         ("S", "Severity"),
-        ("Critical", "Do not sign as it stands. Reject threshold met, hard stop, wrong entity, no liability cap, blank essential fields in a signed contract."),
+        ("Critical", "Do not sign as it stands. Reject threshold met, hard stop, wrong entity, no liability cap."),
         ("High", "Fix, or have the sign-off chain knowingly accept it, before signing. Material cash, liability, IP, data, forum or scope exposure."),
         ("Medium", "Should be fixed. Negotiable. Raises dispute risk but not direct cash loss."),
         ("Low", "Housekeeping, optional clauses, accepted client clauses."),
@@ -142,10 +142,8 @@ def readme(ws):
         ("S", "Sheet: Summary (Item / Value / Where)"),
         ("Contract", "Name or title of the contract being reviewed."),
         ("Source file", "File name of the contract that was reviewed."),
-        ("Status", "Draft (unsigned) or Executed (signed). Some severities depend on it, for example a blank essential field is High in a draft and Critical once signed."),
         ("Contract type", "Service, Funding, Vendor or Other. Funding agreements (grants, claims, audits) read the fee and cost clauses differently."),
         ("Whose paper", "Start2 template unmodified, Start2 template modified, or client or third-party paper. Sets the review lead time (3 business days for the unmodified template, otherwise 5) and the sign-off chain. Filling the deal-specific blanks leaves the template unmodified; any change to clause wording makes it modified."),
-        ("Purpose", "Pre-signature (findings are requests before signing), Signed (checks and records for the current contract) or Renewal (requests for the next version). Confirmed with the requester before the review starts."),
         ("Comments in the file", "Whether reviewer comments in the contract file were considered, as answered at intake. Blank when the file has none."),
         ("Standards version", "Version of the standards workbook the contract was checked against."),
         ("Our entity", "The Start2 entity in this contract. Guessed from the entity list and the text when not obvious."),
@@ -194,7 +192,7 @@ def readme(ws):
         ("Terms used", "When plain-language explanations were requested at intake, a legal term or a Start2 clause code (for example WARR) used without explanation gets a 'Terms used' line at the end of the cell giving its plain meaning."),
         ("S", "Rules"),
         ("Counts", "Counts and the to-confirm line use the Findings sheet only. Coverage severity is a view and is not counted."),
-        ("Role and intake", "Before the review, the skill sends one intake message asking the requester to confirm the Start2 entity and role, send any documents the contract names but that were not supplied, say whether legal terms should be explained in plain words, state the purpose and, if the file has comments, say whether to consider them. It does not stop again after that."),
+        ("Role and intake", "Before the review, the skill sends one intake message asking the requester to confirm the Start2 entity and role, send any documents the contract names but that were not supplied, say whether legal terms should be explained in plain words and, if the file has comments, say whether to consider them. It does not stop again after that. Every contract is treated as not yet signed, so actions are requests to make before signing."),
         ("One problem, one finding", "A problem caught by more than one rule (a standard clause and a client-clause rule, or a clause and a failed check) is listed once, at the highest severity any of those rules gives; a comment on the Severity cell names the other rules."),
         ("Not legal advice", "A screen against Start2 standards. Decisions follow the sign-off chain."),
     ]
@@ -232,16 +230,15 @@ def build(standards, review, out):
     cc = S.get("consider_comments")
     S["comments"] = None if cc is None else ("Considered as the commenters' proposed positions, not contract text" if cc
                                              else "Ignored at the requester's instruction")
-    for label, key in (("Contract", "contract"), ("Source file", "file"), ("Status", "status"), ("Contract type", "contract_type"),
-                       ("Whose paper", "paper"), ("Purpose", "purpose"), ("Comments in the file", "comments"),
+    for label, key in (("Contract", "contract"), ("Source file", "file"), ("Contract type", "contract_type"),
+                       ("Whose paper", "paper"), ("Comments in the file", "comments"),
                        ("Standards version", "standards_version")):
         row(label, key, S.get(key))
     section("Our side")
     for label, key in (("Our entity", "our_entity"), ("Our role", "our_role"), ("Role basis", "role_basis"), ("Counterparty", "counterparty")):
         row(label, key, S.get(key))
-    dropdown(ws, f"B{pos['status']}", ["Draft", "Executed"]); dropdown(ws, f"B{pos['contract_type']}", ["Service", "Funding", "Vendor", "Other"])
+    dropdown(ws, f"B{pos['contract_type']}", ["Service", "Funding", "Vendor", "Other"])
     dropdown(ws, f"B{pos['paper']}", PAPER); dropdown(ws, f"B{pos['our_role']}", ["Provider", "Buyer", "Other"])
-    dropdown(ws, f"B{pos['purpose']}", ["Pre-signature", "Signed", "Renewal"])
     section("Result")
     for k in SEV: row(k, k, f'=COUNTIF(Findings!$B$2:$B${MAXROW},"{k}")')
     ro, c, h = (f"B{pos[x]}" for x in ("our_role", "Critical", "High"))

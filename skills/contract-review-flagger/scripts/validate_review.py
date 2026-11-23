@@ -36,10 +36,9 @@ TYPES = {"Missing", "Partial", "Deviant", "Client: Reject", "Client: Escalate", 
          "Unclassified clause", "Commercial", "Execution", "Not supplied", "Other"}
 VERDICTS = {"Conforming", "Partial", "Deviant", "Missing", "Not supplied", "N/A"}
 RESULTS = {"Pass", "Fail", "N/A", "Cannot verify"}
-STATUS = {"Draft", "Executed"}; ROLE = {"Provider", "Buyer", "Other"}
+ROLE = {"Provider", "Buyer", "Other"}
 CTYPE = {"Service", "Funding", "Vendor", "Other"}
-PURPOSE = {"Pre-signature", "Signed", "Renewal"}
-REQ_SUMMARY = ["contract", "file", "status", "contract_type", "paper", "purpose", "our_entity", "our_role", "role_basis", "counterparty"]
+REQ_SUMMARY = ["contract", "file", "contract_type", "paper", "our_entity", "our_role", "role_basis", "counterparty"]
 # word limits by form (rubric section 9): full form for Critical, High and Medium; short form for Low or no-action
 FULL = {"issue": (40, None), "action": (25, None)}
 SHORT = {"issue": (15, 70), "action": (8, 40)}
@@ -118,10 +117,8 @@ def main(std_path, rev_path, doc_path=None):
     S = rev.get("summary", {})
     for k in REQ_SUMMARY:
         if not S.get(k): errors.append(f"summary.{k} is empty")
-    if S.get("status") and S["status"] not in STATUS: errors.append(f"summary.status {S['status']!r}")
     if S.get("our_role") and S["our_role"] not in ROLE: errors.append(f"summary.our_role {S['our_role']!r}")
     if S.get("contract_type") and S["contract_type"] not in CTYPE: errors.append(f"summary.contract_type {S['contract_type']!r}")
-    if S.get("purpose") and S["purpose"] not in PURPOSE: errors.append(f"summary.purpose {S['purpose']!r} (Pre-signature, Signed or Renewal)")
 
     corpus, scanned = "", True
     fname = ""

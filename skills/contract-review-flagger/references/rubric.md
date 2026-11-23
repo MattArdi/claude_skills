@@ -12,10 +12,10 @@ How Claude judges a contract. Read once per review. The standards live in `stand
 - English only. A translated contract is reviewed as written; say that the original was not seen.
 - Never translate. When the contract also holds text in another language (a bilingual agreement, a mirror column, a translated annex), review the English text only and do not read, translate or compare the other text. Execution check 5 is `Cannot verify` and the review adds one Execution finding, clause `Check 5`, at Critical: the other-language text was not reviewed, and a fluent reviewer must confirm before signing that both versions match on at least fee, term dates and liability. `run_checks.py` flags such text (check 5, kind `other_language_text`). The language-precedence standard (`LANG`) is still judged from the English text.
 - This is a screen against Start2's own standard. It is not legal advice. Do not send contract text to any external service.
-- Ask once, at the start. Everything the review needs from the user (entity and role, documents not supplied, plain-language explanations, purpose, and whether to consider comments when the file has any) goes in one intake message before the review begins (section 1a). After the answer, do not stop to ask again: guess where needed and record the guess.
+- Ask once, at the start. Everything the review needs from the user (entity and role, documents not supplied, plain-language explanations, and whether to consider comments when the file has any) goes in one intake message before the review begins (section 1a). After the answer, do not stop to ask again: guess where needed and record the guess.
 
 ## 1. Context to establish first
-**Status.** Executed if signature blocks carry signatures and dates, Draft otherwise.
+**Signature status.** Every contract is treated as not yet signed, even when it carries signatures or dates. Do not ask about it at intake. Every Action asks for changes before signing.
 **Paper.** Start2 template unmodified (compare to `base_agreement_assembled.md`), Start2 template modified, or client or third-party paper. Filling the deal-specific blanks (entity, fee, dates, scope, Appendix) leaves the template unmodified; any change to clause wording, including the 50/50 payment fallback, makes it modified. A new contract on anyone else's paper is the 5-business-day case. Paper also sets the sign-off chain: the CEO approves every contract that is not an unmodified Start2 template.
 **Contract type.** Service (Start2 sells a service for a fee), Funding (a funder pays a programme through ceilings, claims and audits), Vendor (Start2 buys), Other. For a Funding contract read `FEE` as the funding terms and `COSTREC` as reimbursement and refund terms; set-off, audit, clawback and claim documents matter more.
 **Documents not supplied.** List every outside document the contract names that was not supplied with it: general or supplementary conditions, standard clause sets (for example SACC 2035), the bid or proposal, statements of work, policies, codes of conduct, manuals, guidelines, websites and links, other agreements, and annexes or schedules cited but not attached. `run_checks.py` lists candidates (kind `referenced_document`); read the whole contract for more. Leave out statutes and regulations unless the contract makes a named code or policy a contract term, and always leave out institutional arbitration rules (for example LCIA, SIAC, ICC, UNCITRAL or HKIAC rules), even when incorporated by reference. When unsure, list it.
@@ -28,16 +28,13 @@ How Claude judges a contract. Read once per review. The standards live in `stand
 **Page types.** Body, annex, template form (blank claim or bank forms: note them, do not review them as clauses), FAQ or guidance pages (treat as part of the contract). An annex page that holds only a file icon or a title means the annex is not included.
 
 ## 1a. Intake: one message, then wait
-After ingest, run `scripts/intake.py W/document.json`. It drafts one message with four questions, and a fifth when the file has comments. The message holds the numbered questions and nothing else: no introduction, no first-read summary, no observations or findings, no notes (for example about image pages or other-language text) and no closing line. Put each guess inside its question in a few words, fill the bracketed prompts and delete the brackets:
+After ingest, run `scripts/intake.py W/document.json`. It drafts one message with three questions, and a fourth when the file has comments. The message holds the numbered questions and nothing else: no introduction, no first-read summary, no observations or findings, no notes (for example about image pages or other-language text) and no closing line. Put each guess inside its question in a few words, fill the bracketed prompts and delete the brackets:
 1. **Entity and role.** The Start2 names found and the party Start2 appears to be. Add your role guess (section 2) so the user confirms or corrects it in the same reply.
 2. **Documents not supplied.** The outside documents the contract names. Remove ones that are attached or are only statutes, add any the patterns missed, and ask which the user can send.
 3. **Plain-language explanations.** Whether legal terms (carve-out, set-off, indemnity and so on) and Start2 clause codes should be explained where they are used, for readers who are not lawyers. Record the answer as `summary.explain_terms` (true or false).
-4. **Purpose.** Pre-signature (not signed; findings become requests before signing), Signed (findings become checks and records for the current contract) or Renewal (signed, with a new version coming; findings become requests for the next version). Say which the contract looks like.
-5. **Comments** (only when the file has comments). Whether to consider them. Record `summary.consider_comments` (true or false). True: read `document.json` `comments` as the commenters' proposed positions, mention them in the Issue or Action of the matching findings, never quote them as contract text and never let them change a verdict. False: ignore them entirely.
+4. **Comments** (only when the file has comments). Whether to consider them. Record `summary.consider_comments` (true or false). True: read `document.json` `comments` as the commenters' proposed positions, mention them in the Issue or Action of the matching findings, never quote them as contract text and never let them change a verdict. False: ignore them entirely.
 
-Send it as one message and wait. Record the answers: `summary.purpose`, `summary.explain_terms`, `summary.consider_comments`, `role_basis` ("confirmed by the user"), and the supplied or missing documents. If the user does not answer a question, use your guess and say so in `role_basis` or the hand-over.
-
-The purpose sets the wording of every Action: Pre-signature actions ask for changes before signing; Signed actions say what to check, record or do under the current contract; Renewal actions say what to ask for in the next version, plus anything to check now.
+Send it as one message and wait. Record the answers: `summary.explain_terms`, `summary.consider_comments`, `role_basis` ("confirmed by the user"), and the supplied or missing documents. If the user does not answer a question, use your guess and say so in `role_basis` or the hand-over.
 
 ## 2. Role
 Run `scripts/match_entities.py`. Start2 Asia is the only entity treated as ours.
@@ -147,7 +144,7 @@ Fee, currency, tax, payment trigger and due date, term dates, balance amounts, c
 | Client clause accepted with conditions to confirm | Medium |
 | Client clause within position | Low |
 | Unclassified clause (section 5 generic screen) | Medium; Low if benign |
-| Execution: blank essential field in a draft for signature | High (Critical if already executed) |
+| Execution: blank essential field | High |
 | Execution: annex missing or wrong in a payment or scope clause | High |
 | Execution: date or cross-reference mismatch | Medium |
 | Execution: numbering, typo, naming | Low |
@@ -163,7 +160,7 @@ Fee, currency, tax, payment trigger and due date, term dates, balance amounts, c
 
 **Order of the rules.** First take the highest severity any applicable rule gives (one problem, one finding), then raise one level for subjective wording, then lower one level if no action is needed.
 
-**No action needed.** Set `"action_required": false` when Start2 has nothing to do about the finding, now or at renewal: no negotiation, no internal check, no change to how the work is delivered, only noting it. Typical cases: a client clause within Start2's position, a standard government term that cannot be changed and has no practical effect on delivery or payment, a slip with no consequence. The Action then starts "No action needed" and says in one sentence why, and what would change that (for example "unless Start2 later opens an office in Canada"). Lower the severity one level. If any step remains, even a check, the finding needs action and keeps its severity. Critical and High findings that remain after the reduction still go to a person to confirm.
+**No action needed.** Set `"action_required": false` when Start2 has nothing to do about the finding: no negotiation, no internal check, no change to how the work is delivered, only noting it. Typical cases: a client clause within Start2's position, a standard government term that cannot be changed and has no practical effect on delivery or payment, a slip with no consequence. The Action then starts "No action needed" and says in one sentence why, and what would change that (for example "unless Start2 later opens an office in Canada"). Lower the severity one level. If any step remains, even a check, the finding needs action and keeps its severity. Critical and High findings that remain after the reduction still go to a person to confirm.
 
 ## 9. Writing findings
 Findings are read by colleagues who may not be lawyers and may raise the point with the counterparty. Write in a measured, explanatory tone: complete sentences, no fragments, no one-word actions, no shorthand ("one-sided", "no carve-out") left unexplained. Be specific, not alarmist.
@@ -182,7 +179,6 @@ Do not put recommendations in the Issue; they belong in the Action. Do not state
 1. What to do next and who should do it (check internally, ask the counterparty, escalate through the sign-off chain).
 2. The concrete ask, using the standard's numbers where they exist (for example the 14-day cure period in `TERM-CAUSE`), and pointing to the Suggested language column when it is filled.
 3. A fallback if the counterparty declines, and what to record.
-4. For an executed contract: what to check or record now, and what to ask for at renewal.
 Never put command text or script names in the Action. The Suggested language column is filled automatically from the standard; for client, unclassified and commercial findings where a change is asked, write `suggested_language` in the finding.
 
 **`summary.defined_terms`** (judgement, not a script check) maps the standard's terms to the contract's own: party names and any other term the contract names differently, such as the fee, the service, the programme or the participants (for example `{"Start2": "the Contractor", "Company": "Canada", "Service Fee": "remuneration"}`). Use your best judgement on which terms to map; read the Suggested language afterwards and adjust the map if it does not read naturally. This is a Claude judgement step: the scripts only apply the map.

@@ -8,10 +8,8 @@ The file Claude writes after reading a contract. `build_review_workbook.py` turn
   "summary": {
     "contract": "Name or title of the contract",
     "file": "source file name",
-    "status": "Draft | Executed",
     "contract_type": "Service | Funding | Vendor | Other",
     "paper": "Start2 template, unmodified | Start2 template, modified | Client or third-party paper",
-    "purpose": "Pre-signature | Signed | Renewal (from the intake message)",
     "standards_version": "optional; defaults to the standards file name",
     "our_entity": "Start2 entity as named in the contract",
     "our_role": "Provider | Buyer | Other",
@@ -59,11 +57,11 @@ The file Claude writes after reading a contract. `build_review_workbook.py` turn
 `subjective` (boolean) is true when the quote holds wording that lets the counterparty alone judge Start2's work,
 payment or people (rubric section 5a); omit it otherwise. `action_required` (boolean) is false only when the finding
 needs nothing beyond noting it (rubric section 8); omit it otherwise. `part_of_contract` is a boolean. `references`
-lists every place the document is named; `search` holds the names used to find them (`find_references.py`). `document` on a coverage entry is used only with `Not supplied`. `consider_comments` is set only when the file has comments (intake question 5). `defined_terms` is a judgement map of the standard's terms to the contract's own. `defined_terms`,
+lists every place the document is named; `search` holds the names used to find them (`find_references.py`). `document` on a coverage entry is used only with `Not supplied`. `consider_comments` is set only when the file has comments (intake question 4). `defined_terms` is a judgement map of the standard's terms to the contract's own. `defined_terms`,
 `suggested_language` and `documents_not_supplied` are optional.
 
 Rules enforced by `validate_review.py`:
-- Every summary field except `standards_version` and `defined_terms` is filled; `purpose` is Pre-signature, Signed or Renewal.
+- Every summary field except `standards_version` and `defined_terms` is filled.
 - Provider role: `coverage` has all 34 clause IDs. Other roles: coverage may be all `N/A`.
 - `checks` has results for 1 to 12.
 - Quotes are found in the text of a text PDF or DOCX (`**` markers are ignored). Quotes of a scanned contract cannot be machine-checked.
