@@ -16,7 +16,8 @@ PDF: each excerpt is highlighted and the comment sits on the highlight. Word pos
 -bbox-layout`. A page with no text layer (scanned or image-only) gets a sticky note in the left margin instead,
 saying the quote is on that page. The copy is written as an incremental update, so an existing digital signature
 still covers the original bytes; viewers may say the document changed after signing.
-DOCX: a Word comment is anchored on the quoted words; when the words cannot be isolated, on the whole paragraph.
+DOCX: a Word comment is anchored on the quoted words (tracked insertions included); when the words cannot be isolated, on
+the whole paragraph. Each new comment is registered as a modern Word comment owned by the author (see register_comments).
 The author is the label shown on each comment (default "Contract review"). Anyone can delete or resolve the comments;
 whether Word lets another user edit them depends on the Word version (see README).
 Prints one line per quote that could not be placed, then a count. Nothing leaves the machine.
@@ -229,7 +230,7 @@ def docx_annotate(src, review, out, author):
         for row in t.rows:
             for c in row.cells:
                 paras += c.paragraphs
-    missed, placed = [], 0
+    missed, placed, new_ids = [], 0, []
     initials = "".join(w[0] for w in author.split()[:2]).upper() or "CR"
 
     def split_run(run, at):
@@ -243,13 +244,28 @@ def docx_annotate(src, review, out, author):
         right.text = text[at:]
         return right
 
-    def runs_for(p, start, end):
-        runs, pos = list(p.runs), 0
+    from docx.oxml.ns import qn
+    from docx.text.run import Run
+
+    def visible(p):
+        """Every run the reader sees, in order: direct runs and runs inside tracked insertions or hyperlinks, but
+        not tracked deletions. Returns [(Run, direct)] where direct runs can be split and anchored on."""
+        direct = {id(r._r) for r in p.runs}
         out = []
-        for r in runs:
+        for r in p._p.iter(qn("w:r")):
+            if any(a.tag == qn("w:del") for a in r.iterancestors()):
+                continue
+            out.append((Run(r, p), id(r) in direct))
+        return out
+
+    def runs_for(p, start, end):
+        """Direct runs covering [start, end) of the visible text, split at the edges. Runs inside a tracked
+        insertion cannot carry a comment boundary, so the range is anchored on the direct runs around them."""
+        pos, out = 0, []
+        for r, direct in visible(p):
             a, b = pos, pos + len(r.text)
             pos = b
-            if b <= start or a >= end or not r.text:
+            if b <= start or a >= end or not r.text or not direct:
                 continue
             if a < start:
                 r = split_run(r, start - a); a = start
@@ -269,19 +285,20 @@ def docx_annotate(src, review, out, author):
             target = None
             rx = re.compile(r"\s+".join(re.escape(w) for w in quotes(ex).split()))
             for p in paras:
-                m = rx.search(quotes(p.text)) if p.runs else None
+                m = rx.search(quotes("".join(r.text for r, _ in visible(p)))) if p.runs else None
                 if m:
                     target = runs_for(p, m.start(), m.end()); break
             if not target:
                 wt = tokens(ex)
                 for p in paras:
-                    pt = tokens(p.text)
+                    pt = tokens("".join(r.text for r, _ in visible(p)))
                     if wt and any(pt[i:i + len(wt)] == wt for i in range(len(pt) - len(wt) + 1)) and p.runs:
                         target = list(p.runs); break
             if not target:
                 missed.append(f"{f.get('clause')} ({f.get('where')}): {ex[:70]!r}")
                 continue
             c = doc.add_comment(target, text="", author=author, initials=initials)
+            new_ids.append(c.comment_id)
             cp = c.paragraphs[0]
             for k, (label, body) in enumerate(comment_lines(f)):
                 if k: cp = c.add_paragraph()
@@ -289,7 +306,90 @@ def docx_annotate(src, review, out, author):
                 cp.add_run(body)
             placed += 1
     doc.save(out)
+    register_comments(out, author, new_ids)
     return placed, missed
+
+
+W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+NS = {"w": W, "w14": "http://schemas.microsoft.com/office/word/2010/wordml",
+      "w15": "http://schemas.microsoft.com/office/word/2012/wordml",
+      "w16cid": "http://schemas.microsoft.com/office/word/2016/wordml/cid",
+      "w16cex": "http://schemas.microsoft.com/office/word/2018/wordml/cex"}
+PEOPLE_REL = "http://schemas.microsoft.com/office/2011/relationships/people"
+PEOPLE_CT = "application/vnd.openxmlformats-officedocument.wordprocessingml.people+xml"
+
+
+def register_comments(path, author, ids):
+    """Make the new comments full modern Word comments owned by `author`.
+
+    Word decides who may edit a modern comment from the author identity in word/people.xml. The author is recorded
+    there as a local identity (providerId "None", userId = the name), which is what Word uses when the user name is
+    set under File > Options > General with "Always use these values regardless of sign in to Office" ticked. When
+    the file already keeps the modern-comment parts (commentsExtended, commentsIds, commentsExtensible), each new
+    comment is added to them too, as Word does for comments typed in Word."""
+    import random
+    import zipfile
+    from lxml import etree
+    q = lambda p, n: f"{{{NS[p]}}}{n}"  # noqa: E731
+    with zipfile.ZipFile(path) as z:
+        parts = {n: z.read(n) for n in z.namelist()}
+    used = set(re.findall(rb'paraId="([0-9A-Fa-f]{8})"', b"".join(parts.values())))
+    used |= set(re.findall(rb'durableId="([0-9A-Fa-f]{8})"', b"".join(parts.values())))
+
+    def fresh():
+        while True:
+            v = f"{random.randint(1, 0x7FFFFFFE):08X}"
+            if v.encode() not in used:
+                used.add(v.encode()); return v
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    comments = etree.fromstring(parts["word/comments.xml"])
+    pairs = []
+    for c in comments.findall(q("w", "comment")):
+        if int(c.get(q("w", "id"))) in ids:
+            last = c.findall(q("w", "p"))[-1]
+            pid, did = fresh(), fresh()
+            last.set(q("w14", "paraId"), pid); last.set(q("w14", "textId"), "77777777")
+            pairs.append((pid, did))
+    parts["word/comments.xml"] = etree.tostring(comments, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+    def append(name, make):
+        if name in parts:
+            root = etree.fromstring(parts[name])
+            for pid, did in pairs:
+                root.append(make(pid, did))
+            parts[name] = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+    def ext(pid, did):
+        e = etree.Element(q("w15", "commentEx")); e.set(q("w15", "paraId"), pid); e.set(q("w15", "done"), "0"); return e
+
+    def cid(pid, did):
+        e = etree.Element(q("w16cid", "commentId")); e.set(q("w16cid", "paraId"), pid); e.set(q("w16cid", "durableId"), did); return e
+
+    def cex(pid, did):
+        e = etree.Element(q("w16cex", "commentExtensible")); e.set(q("w16cex", "durableId"), did); e.set(q("w16cex", "dateUtc"), now); return e
+    append("word/commentsExtended.xml", ext)
+    append("word/commentsIds.xml", cid)
+    append("word/commentsExtensible.xml", cex)
+
+    if "word/people.xml" in parts:
+        people = etree.fromstring(parts["word/people.xml"])
+    else:
+        people = etree.Element(q("w15", "people"), nsmap={"w15": NS["w15"], "w": W})
+        rels = parts["word/_rels/document.xml.rels"].decode()
+        rid = max([int(x) for x in re.findall(r'Id="rId(\d+)"', rels)] + [0]) + 1
+        rels = rels.replace("</Relationships>", f'<Relationship Id="rId{rid}" Type="{PEOPLE_REL}" Target="people.xml"/></Relationships>')
+        parts["word/_rels/document.xml.rels"] = rels.encode()
+        ct = parts["[Content_Types].xml"].decode()
+        if "/word/people.xml" not in ct:
+            ct = ct.replace("</Types>", f'<Override PartName="/word/people.xml" ContentType="{PEOPLE_CT}"/></Types>')
+        parts["[Content_Types].xml"] = ct.encode()
+    if not any(pe.get(q("w15", "author")) == author for pe in people.findall(q("w15", "person"))):
+        pe = etree.SubElement(people, q("w15", "person")); pe.set(q("w15", "author"), author)
+        pi = etree.SubElement(pe, q("w15", "presenceInfo")); pi.set(q("w15", "providerId"), "None"); pi.set(q("w15", "userId"), author)
+    parts["word/people.xml"] = etree.tostring(people, xml_declaration=True, encoding="UTF-8", standalone=True)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, data in parts.items():
+            z.writestr(n, data)
 
 
 def main(argv):
