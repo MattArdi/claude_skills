@@ -9,10 +9,11 @@ review.json (all keys optional):
   summary:  contract, file, contract_type (Service|Funding|Vendor|Other),
             paper, standards_version, our_entity, our_role (Provider|Buyer|Other), role_basis, counterparty,
             defined_terms ({"Start2": "the Contractor", "Company": "Canada"}: the contract's names for the parties),
-            explain_terms (true unless false: add "Terms used" lines for unexplained legal terms)
+            explain_terms (always on unless false, set only on request: add "Terms used" lines for unexplained legal terms)
   facts:    [{fact, value, where}]
-  findings: [{severity, type, clause, where, quote, issue, action, subjective, action_required, severity_note,
-              suggested_language}]   (severity_note becomes a comment on the Severity cell)
+  findings: [{severity, severity_reason: [steps], type, clause, where, quote, issue: [points], action, subjective,
+              action_required, money, suggested_language}]
+            (Issue and Action are shown as bullet points; severity_reason fills the hidden Severity computation column)
   coverage: {CLAUSE_ID: {verdict, where, note, document}}   (document: for Not supplied, the name used as that finding's clause)
   checks:   {"1": {result, location, evidence, correct: [clauses to correct], covered_by}, ...}   (keys are Execution Check numbers)
   documents_not_supplied: [{document, search, references: [{where, quote}], part_of_contract, governs, effect, action}]
@@ -30,7 +31,6 @@ from pathlib import Path
 import openpyxl
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
-from openpyxl.comments import Comment
 from openpyxl.formatting.rule import CellIsRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -41,6 +41,7 @@ from suggest_language import render  # noqa: E402
 from plain_language import annotate, load as load_terms  # noqa: E402
 
 SEV = ["Critical", "High", "Medium", "Low"]
+MONEY_IDS = {"FEE", "SETOFF", "LATEPAY", "COSTREC", "LOL", "INDEM"}  # money clauses: at least High (rubric section 8)
 TYPES = ["Missing", "Partial", "Deviant", "Client: Reject", "Client: Escalate", "Client: Conditional",
          "Client: Accept", "Unclassified clause", "Commercial", "Execution", "Not supplied", "Other"]
 VERDICTS = ["Conforming", "Partial", "Deviant", "Missing", "Not supplied", "N/A"]
@@ -69,6 +70,19 @@ def rich(text):
     return CellRichText([TextBlock(STRONG if i % 2 else PLAIN, part) for i, part in enumerate(text.split("**")) if part])
 
 
+def bullets(v):
+    """A point-form field as bullet lines; a plain string becomes one bullet."""
+    pts = [str(x).strip() for x in v] if isinstance(v, list) else [v.strip()] if isinstance(v, str) else []
+    pts = [x for x in pts if x]
+    return "\n".join(x if x.startswith("•") else f"• {x}" for x in pts) or None
+
+
+def steps(v):
+    """Severity computation steps, numbered."""
+    pts = [str(x).strip() for x in v] if isinstance(v, list) else [v.strip()] if isinstance(v, str) else []
+    return "\n".join(f"{k}. {x}" for k, x in enumerate([x for x in pts if x], 1)) or None
+
+
 def suggestion(f, by, terms):
     if f.get("suggested_language"):
         return f["suggested_language"]
@@ -81,16 +95,20 @@ def suggestion(f, by, terms):
     return f"{head}\n{text}"
 
 
-def coverage_severity(i, document=None):
+def coverage_severity(i, document=None, money=False):
     """Coverage Severity: the highest severity among Findings for this clause (by ID and, for Not supplied, also by
-    the document name), else the base rule (Missing, Deviant, Not supplied = base; Partial = one lower, floor Low)."""
-    count = lambda key, s: f'COUNTIFS(Findings!$D$2:$D${MAXROW},{key},Findings!$B$2:$B${MAXROW},"{s}")'  # noqa: E731
+    the document name), else the base rule (Missing, Deviant, Not supplied = base; Partial = one lower, floor Low;
+    money clauses at least High)."""
+    count = lambda key, s: f'COUNTIFS(Findings!$E$2:$E${MAXROW},{key},Findings!$B$2:$B${MAXROW},"{s}")'  # noqa: E731
     if document:  # a Not supplied clause counts its own findings and the finding for the document not supplied
         lit = '"' + str(document)[:250].replace('"', '""') + '"'
         hit = lambda s: f'{count(f"A{i}", s)}+IF(D{i}="Not supplied",{count(lit, s)},0)>0'  # noqa: E731
     else:
         hit = lambda s: f'{count(f"A{i}", s)}>0'  # noqa: E731
     base = (f'IF(D{i}="Partial",INDEX({{"Low","Low","Medium","High"}},MATCH(C{i},{{"Low","Medium","High","Critical"}},0)),C{i})')
+    if money:
+        base = f'IF(OR({base}="Low",{base}="Medium"),"High",{base})'
+
     found = f'IF(OR(D{i}="Conforming",D{i}="N/A",C{i}="n/a"),"-",{base})'
     for s in reversed(SEV):  # Low innermost, Critical checked first; a finding wins even if the verdict says Conforming
         found = f'IF({hit(s)},"{s}",{found})'
@@ -135,6 +153,7 @@ def readme(ws):
         ("S", "Severity"),
         ("Critical", "Do not sign as it stands. Reject threshold met, hard stop, wrong entity, no liability cap."),
         ("High", "Fix, or have the sign-off chain knowingly accept it, before signing. Material cash, liability, IP, data, forum or scope exposure."),
+        ("Money terms", "Every finding on a money term is at least High: fee and payment terms, set-off, late payment, cost recovery on cancellation, liability caps, indemnities, penalties, clawbacks and other commercial money points."),
         ("Medium", "Should be fixed. Negotiable. Raises dispute risk but not direct cash loss."),
         ("Low", "Housekeeping, optional clauses, accepted client clauses."),
         ("No action needed", "A finding that needs nothing from Start2 beyond noting it is lowered one severity level. Its Action starts 'No action needed' and says why."),
@@ -158,13 +177,14 @@ def readme(ws):
         ("Key facts (Fact / Value / Where)", "Facts used in the review: parties, dates, amounts, law, forum, language, annexes, with arithmetic checks. Where gives the contract reference and page."),
         ("S", "Sheet: Findings (one row per issue)"),
         ("#", "Running number."),
-        ("Severity", "Critical, High, Medium or Low (drop-down). A comment on the cell explains a severity that differs from the usual rule, or names the clause-specific rule (payment split, higher cap, cancellation) it comes from."),
+        ("Severity", "Critical, High, Medium or Low (drop-down)."),
+        ("Severity computation", "Hidden column next to Severity (unhide column C to read it). The steps from the starting rule to the severity: the rule that applies (for example a missing clause's base severity, or a payment split, higher cap or cancellation rule), any adjustment (subjective wording up one level, no action needed down one level, money terms at least High) and the result."),
         ("Type", "Missing, Partial or Deviant (a standard clause); Client: Reject, Escalate, Conditional or Accept (a client-added clause matched to the playbook); Unclassified clause (not in the standard or playbook, generic screen); Commercial (fee, dates, arithmetic); Execution (a failed check); Not supplied (a document that forms part of the contract was not supplied, so its terms were not reviewed); Other."),
         ("Clause", "Standard clause ID (for example LOL), the playbook row name, or Check n."),
         ("Where", "Contract clause number and page, for example 13.1 (p. 10). 'Not in contract' for an absent clause."),
         ("Quote", "Verbatim text from the contract: the full sentence or sub-clause, with the words the finding turns on in bold. '...' marks text left out between excerpts. Scanned contracts are transcribed from page images, so check the page before relying on a quote."),
-        ("Issue", "What the clause says in plain words, what it means for Start2 in practice, and how it compares with the Start2 standard. Low and no-action findings use two sentences."),
-        ("Action", "What to do next and who does it: what to check internally, what to ask the counterparty for, and a fallback if they decline. Low and no-action findings use one sentence."),
+        ("Issue", "One to three short points in plain words, one problem per point: what the contract says or lacks and how it differs from the Start2 standard."),
+        ("Action", "One short point: the first thing Start2 should do."),
         ("Suggested language", "Wording to propose to the counterparty. For a standard clause, the Start2 standard language with its terms (parties, fee, service and so on) replaced by the contract's own, chosen by judgement, so read it before sending; otherwise wording written for this finding."),
         ("S", "Sheet: Coverage (one row per standard clause)"),
         ("ID", "Stable clause key from the standards workbook."),
@@ -172,7 +192,7 @@ def readme(ws):
         ("Base severity", "Starting severity if the clause is missing or deviant, before the clause-specific rules and adjustments shown on Findings. Used for Severity only when the clause has no finding. n/a for internal rules."),
         ("Verdict", "Conforming, Partial, Deviant, Missing, Not supplied (the contract says the topic is governed by a document that was not supplied), or N/A (drop-down)."),
         ("Where", "Contract clause number and page where the clause was found."),
-        ("Severity", "Formula. The highest severity among this clause's rows on the Findings sheet (for Not supplied, the row for the document not supplied), so it changes when you edit Findings. With no matching finding: Conforming or N/A = '-'; Missing, Deviant or Not supplied = Base severity; Partial = one level lower (floor Low)."),
+        ("Severity", "Formula. The highest severity among this clause's rows on the Findings sheet (for Not supplied, the row for the document not supplied), so it changes when you edit Findings. With no matching finding: Conforming or N/A = '-'; Missing, Deviant or Not supplied = Base severity; Partial = one level lower (floor Low); money clauses (FEE, SETOFF, LATEPAY, COSTREC, LOL, INDEM) at least High."),
         ("Note", "One line on what is present or absent. Details are in Findings."),
         ("S", "Sheet: Checks (one row per execution check)"),
         ("#", "Number of the check in the standards workbook."),
@@ -189,11 +209,11 @@ def readme(ws):
         ("Governs", "What the contract says or shows the document covers. Never a guess at its content."),
         ("Effect on this review", "Which findings and coverage rows could not be completed without it."),
         ("Action", "How to obtain it and what to check once it is in hand."),
-        ("Terms used", "When plain-language explanations were requested at intake, a legal term or a Start2 clause code (for example WARR) used without explanation gets a 'Terms used' line at the end of the cell giving its plain meaning."),
+        ("Terms used", "Unless the requester asked to switch plain-language explanations off, a legal term or a Start2 clause code (for example WARR) used without explanation gets a 'Terms used' line at the end of the cell giving its plain meaning."),
         ("S", "Rules"),
         ("Counts", "Counts and the to-confirm line use the Findings sheet only. Coverage severity is a view and is not counted."),
-        ("Role and intake", "Before the review, the skill sends one intake message asking the requester to confirm the Start2 entity and role, send any documents the contract names but that were not supplied, say whether legal terms should be explained in plain words and, if the file has comments, say whether to consider them. It does not stop again after that. Every contract is treated as not yet signed, so actions are requests to make before signing."),
-        ("One problem, one finding", "A problem caught by more than one rule (a standard clause and a client-clause rule, or a clause and a failed check) is listed once, at the highest severity any of those rules gives; a comment on the Severity cell names the other rules."),
+        ("Role and intake", "Before the review, the skill sends one intake message asking the requester to confirm the Start2 entity and role, send any documents the contract names but that were not supplied, and, if the file has comments, say whether to consider them. It does not stop again after that. Legal terms are always explained in plain words unless the requester asks otherwise. Every contract is treated as not yet signed, so actions are requests to make before signing."),
+        ("One problem, one finding", "A problem caught by more than one rule (a standard clause and a client-clause rule, or a clause and a failed check) is listed once, at the highest severity any of those rules gives; the Severity computation column names the other rules."),
         ("Not legal advice", "A screen against Start2 standards. Decisions follow the sign-off chain."),
     ]
     header(ws, ["Item", "Description"], [34, 120]); ws.freeze_panes = None
@@ -244,7 +264,7 @@ def build(standards, review, out):
     ro, c, h = (f"B{pos[x]}" for x in ("our_role", "Critical", "High"))
     row("To confirm", "confirm",
         f'=IF({ro}="","",IF({ro}<>"Provider","Not assessed: the standards cover provider-side contracts only",'
-        f'({c}+{h}+SUMPRODUCT((LEFT(Findings!$C$2:$C${MAXROW},7)="Client:")*((Findings!$B$2:$B${MAXROW}="Medium")+(Findings!$B$2:$B${MAXROW}="Low"))))'
+        f'({c}+{h}+SUMPRODUCT((LEFT(Findings!$D$2:$D${MAXROW},7)="Client:")*((Findings!$B$2:$B${MAXROW}="Medium")+(Findings!$B$2:$B${MAXROW}="Low"))))'
         f'&" findings to confirm (Critical, High and client clauses)"))')
     row("Documents not supplied", "docs", f"=COUNTA('{DOCS}'!$B$2:$B${MAXROW})")
     pp = f"B{pos['paper']}"
@@ -260,8 +280,9 @@ def build(standards, review, out):
 
     # ---- Findings
     ws = wb.create_sheet("Findings")
-    header(ws, ["#", "Severity", "Type", "Clause", "Where", "Quote", "Issue", "Action", "Suggested language"],
-           [5, 11, 18, 18, 22, 60, 70, 55, 60])
+    header(ws, ["#", "Severity", "Severity computation", "Type", "Clause", "Where", "Quote", "Issue", "Action", "Suggested language"],
+           [5, 11, 55, 18, 18, 22, 60, 55, 40, 60])
+    ws.column_dimensions["C"].hidden = True
     order = {k: i for i, k in enumerate(SEV)}
     by = {c["id"]: c for c in standards["clauses"]}
     terms = S.get("defined_terms") or None
@@ -273,14 +294,14 @@ def build(standards, review, out):
         return annotate(t, glossary, codes) if t and explain else t
     fl = sorted(review.get("findings", []), key=lambda f: order.get(f["severity"], 9))
     for i, f in enumerate(fl, 1):
-        vals = [i, f["severity"], f["type"], f["clause"], f.get("where"), rich(f.get("quote")), plain(f.get("issue")), plain(f.get("action")),
-                suggestion(f, by, terms)]
+        reason = (f.get("severity_reason") or []) if isinstance(f.get("severity_reason"), list) else [f.get("severity_reason")]
+        reason = [x for x in reason if x] + ([f["severity_note"]] if f.get("severity_note") else [])  # older files
+        vals = [i, f["severity"], steps(reason), f["type"], f["clause"], f.get("where"), rich(f.get("quote")),
+                plain(bullets(f.get("issue"))), plain(bullets(f.get("action"))), suggestion(f, by, terms)]
         for j, v in enumerate(vals, 1):
             cell(ws, i + 1, j, v)
-        if f.get("severity_note"):
-            ws.cell(i + 1, 2).comment = Comment(f["severity_note"], "Contract review")
-    dropdown(ws, f"B2:B{MAXROW}", SEV); dropdown(ws, f"C2:C{MAXROW}", TYPES)
-    colour(ws, f"B2:B{MAXROW}"); ws.auto_filter.ref = f"A1:I{max(len(fl), 1) + 1}"
+    dropdown(ws, f"B2:B{MAXROW}", SEV); dropdown(ws, f"D2:D{MAXROW}", TYPES)
+    colour(ws, f"B2:B{MAXROW}"); ws.auto_filter.ref = f"A1:J{max(len(fl), 1) + 1}"
 
     # ---- Coverage
     ws = wb.create_sheet("Coverage")
@@ -291,7 +312,7 @@ def build(standards, review, out):
         v = cov.get(x["id"], {})
         cell(ws, i, 1, x["id"], BOLD); cell(ws, i, 2, x["clause"]); cell(ws, i, 3, x["base_severity"]); cell(ws, i, 4, v.get("verdict"))
         cell(ws, i, 5, v.get("where")); cell(ws, i, 7, plain(v.get("note")) if review else None)
-        cell(ws, i, 6, coverage_severity(i, v.get("document")))
+        cell(ws, i, 6, coverage_severity(i, v.get("document"), x["id"] in MONEY_IDS))
     n = len(clauses) + 1
     dropdown(ws, f"C2:C{n}", SEV + ["n/a"]); dropdown(ws, f"D2:D{n}", VERDICTS)
     colour(ws, f"C2:C{n}"); colour(ws, f"F2:F{n}"); ws.auto_filter.ref = f"A1:G{n}"

@@ -5,12 +5,13 @@ Usage: validate_review.py <standards.json> <review.json> [document.json]
 
 Errors (exit 1): bad enumerations, unknown clause IDs, missing required fields, quotes not found in a text document.
 Warnings: severity differs from the rule (including the one-level raise for subjective wording and the clause-specific
-severities for FEE, LOL and COSTREC in rubric section 4a, which need a severity_note naming the row), a Missing, Partial or
+severities for FEE, LOL and COSTREC in rubric section 4a, which need severity_reason to name the row, and the High floor
+for money findings), a missing severity_reason or one whose 'Result:' step differs from the severity, a Missing, Partial or
 Deviant finding on a clause whose coverage verdict is Conforming or N/A, a non-conforming
 verdict without a finding, a failed check without a finding, quotes that cannot be verified because the document is
-scanned (verify the cited page by eye), quotes cut off mid-sentence or with nothing in **bold**, Issue or Action
-text too short to explain itself (or too long for a Low or no-action finding), command text left in Action, documents not supplied without a finding,
-legal terms or clause codes left unexplained (plain_language.py, only when summary.explain_terms is not false),
+scanned (verify the cited page by eye), quotes cut off mid-sentence or with nothing in **bold**, an Issue that is not a list
+of one to three short points, an Action that is more than one short first step, command text left in Action, documents not
+supplied without a finding, legal terms or clause codes left unexplained (plain_language.py, unless summary.explain_terms is false),
 an Issue that states or justifies the severity or verdict, a no-action finding not lowered one level,
 document references that miss a paragraph where the document is named, a Not supplied coverage verdict without a
 matching document finding, a failed check with neither an Execution finding nor covered_by, other-language text without
@@ -39,14 +40,25 @@ RESULTS = {"Pass", "Fail", "N/A", "Cannot verify"}
 ROLE = {"Provider", "Buyer", "Other"}
 CTYPE = {"Service", "Funding", "Vendor", "Other"}
 REQ_SUMMARY = ["contract", "file", "contract_type", "paper", "our_entity", "our_role", "role_basis", "counterparty"]
-# word limits by form (rubric section 9): full form for Critical, High and Medium; short form for Low or no-action
-FULL = {"issue": (40, None), "action": (25, None)}
-SHORT = {"issue": (15, 70), "action": (8, 40)}
+# point form (rubric section 9): Issue is 1 to 3 points, Action is one point (Start2's first step); each point short
+MAX_POINTS = 3
+MAX_WORDS = 15
+FALLBACK = re.compile(r"\b(?:if (?:the \w+ |they |it |\w+ )?(?:declines?|refuses?|rejects?|resists?|says? no|disagrees?)|fallback|otherwise|failing that)\b", re.I)
+# Money findings are at least High (rubric section 8): these clause IDs, Commercial findings, these playbook rows, and any
+# finding with "money": true.
+MONEY_IDS = {"FEE", "SETOFF", "LATEPAY", "COSTREC", "LOL", "INDEM"}
+MONEY_TYPES = {"Commercial"}
+MONEY_ROWS = {"Clawback / refund on underperformance", "Most-favoured-client / benchmarking pricing",
+              "Unlimited liability, or liability tied to client's total spend across all engagements",
+              "Payment terms beyond 30 days, or tied to client's own downstream funding",
+              "Payment suspension or clawback based on an alleged misstatement",
+              "Revenue contingent on a minimum threshold (e.g. minimum confirmed participants or bookings)",
+              "Liquidated damages or a fixed penalty per breach"}
 RATING = re.compile(r"\b(?:rated|rates? (?:this|it)|base severity|raised one level|lowered one level|severity of"
                     r"|gives (?:Low|Medium|High|Critical)\b|is (?:Low|Medium|High|Critical)\b|at (?:Low|Medium|High|Critical)\.?$"
                     r"|at (?:Low|Medium|High|Critical)[.;]|this is (?:Partial|Deviant|Conforming)\b)", re.I | re.M)
 # Severities allowed besides the base rule. RULE_ALT: section 8 rules (anti-bribery raised for a government counterparty).
-# ALT_4A: clause-specific rows in rubric section 4a; these need a severity_note naming the row.
+# ALT_4A: clause-specific rows in rubric section 4a; severity_reason must name the row ("4a").
 RULE_ALT = {("ABC", "Missing"): ("Medium",)}
 ALT_4A = {("FEE", "Deviant"): ("Low", "Medium", "High"), ("FEE", "Partial"): ("Medium",), ("LOL", "Deviant"): ("Low", "High"),
           ("SCOPE", "Partial"): ("High",),
@@ -89,25 +101,37 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", "", s)
 
 
-def adjust(sev, subjective=False, action_required=True):
+def adjust(sev, subjective=False, action_required=True, money=False):
     if subjective: sev = SEV[min(len(SEV) - 1, SEV.index(sev) + 1)]
     if not action_required: sev = SEV[max(0, SEV.index(sev) - 1)]
+    if money and SEV.index(sev) < SEV.index("High"): sev = "High"  # money floor, applied last
     return sev
 
 
-def expected(base, verdict, subjective=False, action_required=True):
+def expected(base, verdict, subjective=False, action_required=True, money=False):
     if base == "n/a" or verdict in ("Conforming", "N/A"): return None
     sev = base if verdict in ("Missing", "Deviant") else SEV[max(0, SEV.index(base) - 1)]
-    return adjust(sev, subjective, action_required)
+    return adjust(sev, subjective, action_required, money)
 
 
 def allowed(cid, base, verdict, subjective=False, action_required=True):
     """(rule severities, section 4a severities): the base rule plus section 8 exceptions, and the clause-specific rows."""
-    exp = expected(base, verdict, subjective, action_required)
+    money = cid in MONEY_IDS
+    exp = expected(base, verdict, subjective, action_required, money)
     if exp is None: return None, []
-    rule = [exp] + [adjust(s, subjective, action_required) for s in RULE_ALT.get((cid, verdict), ())]
-    four_a = [a for a in (adjust(s, subjective, action_required) for s in ALT_4A.get((cid, verdict), ())) if a not in rule]
+    rule = [exp] + [adjust(s, subjective, action_required, money) for s in RULE_ALT.get((cid, verdict), ())]
+    four_a = [a for a in (adjust(s, subjective, action_required, money) for s in ALT_4A.get((cid, verdict), ())) if a not in rule]
     return list(dict.fromkeys(rule)), list(dict.fromkeys(four_a))
+
+
+def points(v):
+    """A point-form field as a list of strings (a plain string is one point)."""
+    if isinstance(v, list): return [str(x).strip() for x in v if str(x).strip()]
+    return [v.strip()] if isinstance(v, str) and v.strip() else []
+
+
+def is_money(f):
+    return bool(f.get("money")) or f.get("clause") in MONEY_IDS or f.get("type") in MONEY_TYPES or f.get("clause") in MONEY_ROWS
 
 
 def main(std_path, rev_path, doc_path=None):
@@ -138,27 +162,41 @@ def main(std_path, rev_path, doc_path=None):
         if f.get("severity") not in SEV: errors.append(f"{tag}: severity {f.get('severity')!r}")
         if f.get("type") not in TYPES: errors.append(f"{tag}: type {f.get('type')!r}")
         q = f.get("quote") or ""
-        if q and not q.startswith("(") and f.get("issue"):
-            gone = missing_figures(f["issue"], q.replace("**", ""))
+        ipts, apts, rpts = points(f.get("issue")), points(f.get("action")), points(f.get("severity_reason"))
+        issue_txt, action_txt = ". ".join(ipts), " ".join(apts)
+        if q and not q.startswith("(") and ipts:
+            gone = missing_figures(issue_txt, q.replace("**", ""))
             if gone:
                 warns.append(f"{tag}: the issue relies on {gone} but the quote does not contain it; quote the text the issue relies on")
-        if RATING.search(f.get("issue") or ""):
-            warns.append(f"{tag}: issue states or justifies the rating ({RATING.search(f['issue']).group(0)!r}); the Severity and Type"
-                         " columns show it, so leave it out (put a reason for an unusual severity in severity_note)")
+        if RATING.search(issue_txt):
+            warns.append(f"{tag}: issue states or justifies the rating ({RATING.search(issue_txt).group(0)!r}); the Severity and Type"
+                         " columns show it, so leave it out (the reasoning goes in severity_reason)")
         no_action = f.get("action_required") is False
-        short = no_action or f.get("severity") == "Low"
-        for k, (lo, hi) in (SHORT if short else FULL).items():
-            words = len((f.get(k) or "").split())
-            if f.get(k) and words < lo:
-                warns.append(f"{tag}: {k} has {words} words; explain it in full (rubric section 9)")
-            if hi and words > hi:
-                warns.append(f"{tag}: {k} has {words} words; a {'no-action' if no_action else 'Low'} finding uses the short form "
-                             f"(about {hi} words at most, rubric section 9)")
-        if no_action and not (f.get("action") or "").startswith("No action needed"):
+        if not isinstance(f.get("issue"), list):
+            warns.append(f"{tag}: issue is not a list; write it as one to three short points (rubric section 9)")
+        if len(ipts) > MAX_POINTS:
+            warns.append(f"{tag}: issue has {len(ipts)} points; keep the {MAX_POINTS} that matter most, one problem per point")
+        for j, pt in enumerate(ipts, 1):
+            if len(pt.split()) > MAX_WORDS:
+                warns.append(f"{tag}: issue point {j} has {len(pt.split())} words; cut it to {MAX_WORDS} or fewer, plain words")
+        if len(apts) > 1 or len(re.findall(r"[.;!?](?:\s|$)", action_txt.rstrip(".;!? "))) > 0:
+            warns.append(f"{tag}: action has more than one step; give only Start2's first step, as one short point")
+        if len(action_txt.split()) > MAX_WORDS:
+            warns.append(f"{tag}: action has {len(action_txt.split())} words; cut it to {MAX_WORDS} or fewer")
+        if FALLBACK.search(action_txt) and not no_action:
+            warns.append(f"{tag}: action gives a fallback ({FALLBACK.search(action_txt).group(0)!r}); give only Start2's first step")
+        if no_action and not action_txt.startswith("No action needed"):
             warns.append(f"{tag}: action_required is false; start the action with 'No action needed' and say why")
-        if not no_action and re.match(r"\s*(?:No action\b|None\.|Record\.)", f.get("action") or ""):
+        if not no_action and re.match(r"\s*(?:No action\b|None\.|Record\.)", action_txt):
             warns.append(f"{tag}: action asks for nothing; set \"action_required\": false and lower severity one level")
-        if re.search(r"suggest_language|scripts/|\.py\b", f.get("action") or ""):
+        reason_txt = " ".join(rpts + points(f.get("severity_note")))
+        if not rpts:
+            warns.append(f"{tag}: no severity_reason; list the steps from the starting rule to the severity, ending 'Result: <severity>'")
+        elif not re.match(r"Result:\s*" + re.escape(str(f.get("severity"))) + r"\b", rpts[-1]):
+            warns.append(f"{tag}: severity_reason must end with 'Result: {f.get('severity')}' (it ends {rpts[-1][:40]!r})")
+        if is_money(f) and f.get("severity") in ("Low", "Medium"):
+            warns.append(f"{tag}: money finding at {f['severity']}; money findings are at least High (rubric section 8)")
+        if re.search(r"suggest_language|scripts/|\.py\b", action_txt):
             errors.append(f"{tag}: action contains command text; the Suggested language column is filled automatically")
         if q and not q.startswith("("):
             if "**" not in q:
@@ -183,13 +221,14 @@ def main(std_path, rev_path, doc_path=None):
             cv = cov.get(f["clause"], {}).get("verdict")
             if cv in ("Conforming", "N/A"):
                 warns.append(f"{tag}: coverage verdict for {f['clause']} is {cv} but this finding is {f['type']}; set the coverage verdict to match")
-            if f["severity"] in four_a and not f.get("severity_note"):
-                warns.append(f"{tag}: severity {f['severity']} comes from a rubric section 4a row; name the row in severity_note")
-            elif ok and f["severity"] not in ok + four_a and not f.get("severity_note"):
+            if f["severity"] in four_a and "4a" not in reason_txt:
+                warns.append(f"{tag}: severity {f['severity']} comes from a rubric section 4a row; name the row in severity_reason (\"Rubric 4a: ...\")")
+            elif ok and f["severity"] not in ok + four_a and not re.search(r"\bOverride:", reason_txt):
                 adj = [x for x, on in (("raised one level for subjective wording", f.get("subjective")),
-                                       ("lowered one level as no action is needed", f.get("action_required") is False)) if on]
+                                       ("lowered one level as no action is needed", f.get("action_required") is False),
+                                       ("money floor High", f["clause"] in MONEY_IDS)) if on]
                 warns.append(f"{tag}: severity {f['severity']} differs from rule {exp} (base {base[f['clause']]}"
-                             f"{'; ' + ', '.join(adj) if adj else ''}); keep only with a severity_note saying why")
+                             f"{'; ' + ', '.join(adj) if adj else ''}); keep only with an 'Override: <why>' step in severity_reason")
         elif f.get("type") in ("Missing", "Partial", "Deviant") and f.get("clause") not in base:
             errors.append(f"{tag}: unknown clause ID {f.get('clause')!r}")
     if unverified:
@@ -284,8 +323,6 @@ def main(std_path, rev_path, doc_path=None):
     if doc_path and doc.get("comments") and S.get("consider_comments") is None:
         warns.append("the file has comments: set summary.consider_comments from the intake answer")
     terms, codes = load_terms(std)
-    if S.get("explain_terms") is None:
-        warns.append("summary.explain_terms is not set (ask at intake); explaining terms by default")
     for where, field, hits in (scan_terms(rev, terms, codes) if S.get("explain_terms") is not False else []):
         warns.append(f"{where} {field}: explain " + ", ".join(a for a, _ in hits)
                      + " in plain words (otherwise the workbook adds a 'Terms used' line)")

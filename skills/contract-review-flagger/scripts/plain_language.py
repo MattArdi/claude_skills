@@ -9,8 +9,9 @@ brackets "(CODE)" does not count as an explanation. A Start2 clause code (WARR, 
 follows a description in brackets, "the Start2 warranties standard (WARR)", or when the clause name also appears.
 Words in a description that ends in "(CODE)" are part of the clause's name and need no explanation of their own.
 Terms live in references/plain_terms.json.
-Only used when summary.explain_terms is true (the default when missing): validate_review.py then warns on what this
-finds and build_review_workbook.py adds the plain explanation to any text still holding an unexplained term.
+Always on unless summary.explain_terms is false (set only when the requester asks): validate_review.py then warns on
+what this finds and build_review_workbook.py adds the plain explanation to any text still holding an unexplained term.
+A point-form field (a list of points) is checked as one text.
 """
 import json
 import re
@@ -50,6 +51,8 @@ def described(text, cid, c):
 
 def unexplained(text, terms, codes):
     """[(label, plain)] for terms and clause codes in text that are never explained."""
+    if isinstance(text, list):
+        text = "\n".join(str(x) for x in text)
     if not text:
         return []
     out = []

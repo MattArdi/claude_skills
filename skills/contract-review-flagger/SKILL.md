@@ -7,7 +7,7 @@ description: Review a contract against the Start2 Asia contract standards and re
 
 Reads one contract and produces one workbook: Read Me, Summary, Findings, Coverage, Checks, Documents not supplied. Claude does the judgement (mapping clauses, mapping the standard's terms to the contract's own for Suggested language, screening client clauses, writing findings). Scripts do everything that must be exact (reading files, finding blanks and date errors, checking quotes, building the workbook).
 
-Scope today: English contracts where Start2 delivers a service or programme (service, funding or collaboration agreements). Before reviewing, it sends one intake message to confirm the Start2 entity and role, ask for documents the contract names but that were not supplied, ask whether legal terms should be explained in plain words and, when the file has comments, ask whether to consider them. It does not stop again after that. Every contract is treated as not yet signed: findings are requests to make before signing.
+Scope today: English contracts where Start2 delivers a service or programme (service, funding or collaboration agreements). Before reviewing, it sends one intake message to confirm the Start2 entity and role, ask for documents the contract names but that were not supplied and, when the file has comments, ask whether to consider them. It does not stop again after that. Every contract is treated as not yet signed: findings are requests to make before signing. Legal terms are always explained in plain words unless the user asks otherwise. Findings are short points: Issue in one to three points, Action as Start2's first step only. Money findings are at least High.
 
 ## Files
 
@@ -28,7 +28,7 @@ Scope today: English contracts where Start2 delivers a service or programme (ser
 | `scripts/find_references.py` | Every place a document is named, with clause, page and sentence (for Documents not supplied). |
 | `scripts/plain_language.py` | Lists legal terms and clause codes left unexplained in review.json. |
 | `scripts/subjective.py` | Patterns for subjective standards ("acceptable to Canada", "sole discretion"); used by run_checks and validate_review. |
-| `scripts/intake.py` | Drafts the one intake message: entity and role, documents not supplied, plain-language explanations, and comments when the file has any. |
+| `scripts/intake.py` | Drafts the one intake message: entity and role, documents not supplied, and comments when the file has any. |
 | `scripts/match_entities.py` | Finds known Start2 entities in the text. |
 | `scripts/validate_review.py` | Schema, severity and quote checks on `review.json`. |
 | `scripts/build_review_workbook.py` | `review.json` to the review workbook; fills Suggested language from the standards and renders **bold** in quotes. |
@@ -45,7 +45,7 @@ Work in a scratch directory `W` (for example `/tmp/review-<contract>/`). `S` is 
 ```
 python3 S/scripts/ingest.py <contract> W
 ```
-- Text PDF or DOCX: `W/document.json` is ready. DOCX tracked changes are counted; deleted text is excluded. DOCX comments and PDF annotation comments are extracted for intake question 4.
+- Text PDF or DOCX: `W/document.json` is ready. DOCX tracked changes are counted; deleted text is excluded. DOCX comments and PDF annotation comments are extracted for intake question 3.
 - Scanned PDF, or pages whose only text is a repeated header or footer over an image (for example an e-signature ID over a scanned annex): the script lists the pages needing vision and writes them as images to `W/pages/`. Read them with the Read tool (20 pages per call), write `W/transcript.json` as `{"1": "page text", ...}`, keep paragraph breaks as blank lines, and re-run with `--transcript W/transcript.json`. Quotes from a transcript cannot be machine-verified: record the page for every quote.
 - If a file is neither PDF, DOCX nor text, say so and stop.
 
@@ -53,7 +53,7 @@ python3 S/scripts/ingest.py <contract> W
 ```
 python3 S/scripts/intake.py W/document.json
 ```
-Skim the contract, then edit the draft (rubric section 1a): put the role guess inside its question, prune the document list and add documents the patterns missed. Send only the numbered questions (entity and role, documents not supplied, plain-language explanations and, when the file has comments, whether to consider them): no introduction, no first-read summary or observations, no notes, no closing line. Wait for the reply; this is the only time the review stops for the user.
+Skim the contract, then edit the draft (rubric section 1a): put the role guess inside its question, prune the document list and add documents the patterns missed. Send only the numbered questions (entity and role, documents not supplied and, when the file has comments, whether to consider them): no introduction, no first-read summary or observations, no notes, no closing line. Wait for the reply; this is the only time the review stops for the user.
 
 ### 2b. Context and role
 Read the contract. Establish paper, contract type and page types as in `references/rubric.md` section 1. Record the confirmed entity and role in `role_basis`. A Buyer or Other role means no standards coverage (rubric section 2, step 5). Ingest any documents the user sent and review them as part of the contract; record the rest in `documents_not_supplied`, with every place each is named (`python3 S/scripts/find_references.py W/document.json "<name>" ... --json`).
@@ -69,12 +69,12 @@ Check the clause tree by eye and fix mistakes (the segmenter is best effort). Ex
 Follow `references/rubric.md` sections 4 to 9: coverage verdicts for all 34 clauses, the fixed positions on payment split, higher cap and cancellation (section 4a), client and non-standard clause screen, subjective standards, the 12 execution checks, the commercial pass, and the writing standard for quotes, Issue and Action. Use `references/standards.json` for required content, standard language, mutuality, cap position and the playbook. Parallel subagents may handle clause groups, but one agent writes the final `review.json`.
 
 ### 5. Write and validate
-Write `W/review.json` (format in `references/review_schema.md`). Use the full form for Critical, High and Medium findings and the short form (two-sentence Issue, one-sentence Action) for Low and no-action findings (rubric section 9). For each failed check, list the clauses to correct. Set `"action_required": false` and lower the severity one level for findings that need nothing beyond noting (rubric section 8). If `explain_terms` is true, run the plain-language pass and explain every term it lists (rubric section 9):
+Write `W/review.json` (format in `references/review_schema.md`). Write every Issue as one to three short points and every Action as one short point, Start2's first step only (rubric section 9). Give every finding a `severity_reason`: the steps from the starting rule to the result, including the High floor for money findings (rubric section 8). For each failed check, list the clauses to correct. Set `"action_required": false` and lower the severity one level for findings that need nothing beyond noting (rubric section 8). Unless the user asked for no plain-language explanations (`explain_terms` false), run the plain-language pass and explain every term it lists (rubric section 9):
 ```
 python3 S/scripts/plain_language.py S/references/standards.json W/review.json
 python3 S/scripts/validate_review.py S/references/standards.json W/review.json W/document.json
 ```
-Fix every ERROR. Read every WARN: give a `severity_note` for a severity that differs from the rule or comes from a rubric section 4a row, add missing findings, complete cut-off quotes, bold the critical words, flag subjective wording, expand terse Issue and Action text, and for scanned contracts check the quoted pages by eye.
+Fix every ERROR. Read every WARN: name the rubric section 4a row or an "Override:" in `severity_reason` for a severity that differs from the rule, lift money findings to High, add missing findings, complete cut-off quotes, bold the critical words, flag subjective wording, cut long Issue points and Actions, and for scanned contracts check the quoted pages by eye.
 
 ### 6. Build and deliver
 ```
@@ -90,7 +90,9 @@ Hand over the workbook with a short message: role guess and basis, counts by sev
 - One problem, one finding, at the highest severity any rule gives (rubric section 8). A failed check already recorded as a finding points to it with `covered_by`.
 - Mapping the standard's terms to the contract's own (`defined_terms`) is a judgement call: read the Suggested language before handing over.
 - The skill is exempt from the standards' Review Method reviewer output: no tracked-changes copy, cover note or proceed / escalate recommendation. The review workbook replaces it.
-- Explain legal terms and clause codes in plain words where they are used, if the user asked for it at intake.
+- Explain legal terms and clause codes in plain words where they are used, unless the user asks not to.
+- Issue and Action are short points in plain words. Action is Start2's first step only.
+- Money findings (fee, payment, set-off, late payment, cost recovery, liability caps, indemnities, penalties) are at least High.
 - Do not mark a clause Conforming without reading it.
 - Do not apply provider standards to a buyer-side contract.
 - Never invent contract text, page numbers or clause numbers.

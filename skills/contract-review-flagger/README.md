@@ -8,7 +8,7 @@ The Contract Review Flagger reads a contract and checks it against Start2 Asia's
 - clauses the client has added that Start2 would normally push back on;
 - practical problems with the document itself, such as blanks, wrong dates, mismatched names or missing annexes;
 - documents the contract relies on but that were not attached;
-- for each issue, what it means for Start2, what to do about it, and Start2's standard wording to propose.
+- for each issue, a few short points on what is wrong, the first thing Start2 should do, and Start2's standard wording to propose.
 
 Each issue is rated Critical, High, Medium or Low, so the most important items are at the top.
 
@@ -28,10 +28,9 @@ It works on English contracts where Start2 delivers a service or programme. The 
 ## How a review works
 
 1. **You share the contract.** Upload it and ask for a review.
-2. **You answer three quick questions (four if the file has comments).** Before starting, the tool sends one message asking:
+2. **You answer two quick questions (three if the file has comments).** Before starting, the tool sends one message asking:
    - which Start2 company is signing, and in what role;
    - whether you can send any documents the contract mentions but that are not attached (for example general conditions or the original proposal);
-   - whether legal terms should be explained in plain words (useful for readers who are not lawyers);
    - if the file has reviewer comments, whether they should be considered (as proposals, never as contract text) or ignored.
 
    After your reply it does not stop to ask anything else.
@@ -39,7 +38,7 @@ It works on English contracts where Start2 delivers a service or programme. The 
 4. **It checks its own work.** Every quote is matched word for word against the contract, and the ratings are checked against the rating rules.
 5. **You receive the workbook,** with a short summary of the most important points.
 
-Every contract is treated as not yet signed, so every action is a change to ask for before signing.
+Every contract is treated as not yet signed, so every action is a change to ask for before signing. Legal terms are always explained in plain words; say so in your request if you do not want that.
 
 ## How issues are rated
 
@@ -54,18 +53,19 @@ The starting point is how important the topic is: each Start2 standard clause ha
 
 - **Up one step** when the clause lets the client alone judge Start2's work or payment, for example "acceptable to the client", "to the client's satisfaction" or "in its sole discretion". Those words are shown in bold in the quote.
 - **Down one step** when Start2 has nothing to do about it, for example a standard government term that cannot be changed and has no effect on delivery. The action then starts "No action needed".
+- **Money terms are at least High.** Any issue on the fee, payment split, due dates, refunds, deductions from payments, late payment, cost recovery on cancellation, liability caps, indemnities, penalties or clawbacks is rated High, or Critical where a rule already says Critical.
 
 A missing anti-bribery clause is Low, or Medium when the client is government-linked or state-owned.
 
 A problem caught by more than one rule, for example a clause that breaks both a Start2 standard and a client-clause rule, or a missing signature block that also fails a document check, is listed once at the most serious rating any rule gives.
 
-Three Start2 positions have their own ratings. Where a contract matches more than one rule, the most serious rating applies, and a comment on the Severity cell names the rule used:
+Three Start2 positions have their own ratings. Where a contract matches more than one rule, the most serious rating applies, and the Severity computation column names the rule used. All three are money terms, so nothing here is below High:
 
 | Topic | Start2 position | How a different term is rated |
 |---|---|---|
-| Payment split | 50% on signing, 30% midway on delivery of named and described deliverables, 20% on completion, each due within 7 days of Start2's invoice. The signing payment cannot be refunded once the programme starts. | 50/50 or another split with 50% on signing: Low, and the CEO must approve it. Less than 50% on signing, a middle payment not tied to named deliverables, or a payment with no due date: High. A due date longer than 7 days: Critical. Signing payment refundable after the programme starts, or the contract silent on it: Medium. More paid upfront is not flagged. For funding agreements the split is not checked, only that every payment has a clear trigger. |
-| Higher liability cap | Twice the total fee, binding both sides, for breaches of confidentiality, data protection and intellectual property. | Any other multiple, or a cap that covers only some of these breaches or one side only: High. No higher cap at all: High. A fixed amount instead of a multiple: Low if it equals twice the fee, High otherwise. |
-| Cancellation | For every cancellation or termination, Start2 recovers the third-party costs it has committed (cost recovery), or keeps the fee paid and credits it to a rescheduled programme (roll-forward), or both. A roll-forward must be agreed in the contract, have a time limit, and say what happens to the money if the rescheduled programme never runs. Start2's standard wording has cost recovery only. | Neither: High. Roll-forward alone where the programme has third-party costs such as venues, mentors or travel: Medium. Roll-forward with no time limit, or cover for force majeure only: Medium. Roll-forward left to be agreed after cancellation, or one that does not say what happens to the money: Critical, even when cost recovery is also there. |
+| Payment split | 50% on signing, 30% midway on delivery of named and described deliverables, 20% on completion, each due within 7 days of Start2's invoice. The signing payment cannot be refunded once the programme starts. | 50/50 or another split with 50% on signing: High, and the CEO must approve it. Less than 50% on signing, a middle payment not tied to named deliverables, or a payment with no due date: High. A due date longer than 7 days: Critical. Signing payment refundable after the programme starts, or the contract silent on it: High. More paid upfront is not flagged. For funding agreements the split is not checked, only that every payment has a clear trigger. |
+| Higher liability cap | Twice the total fee, binding both sides, for breaches of confidentiality, data protection and intellectual property. | Any other multiple, or a cap that covers only some of these breaches or one side only: High. No higher cap at all: High. A fixed amount instead of a multiple: High. |
+| Cancellation | For every cancellation or termination, Start2 recovers the third-party costs it has committed (cost recovery), or keeps the fee paid and credits it to a rescheduled programme (roll-forward), or both. A roll-forward must be agreed in the contract, have a time limit, and say what happens to the money if the rescheduled programme never runs. Start2's standard wording has cost recovery only. | Neither: High. Roll-forward alone where the programme has third-party costs such as venues, mentors or travel: High. Roll-forward with no time limit, or cover for force majeure only: High. Roll-forward left to be agreed after cancellation, or one that does not say what happens to the money: Critical, even when cost recovery is also there. |
 
 ## What is in the workbook
 
@@ -95,16 +95,16 @@ One row per issue, most serious first.
 | Column | What it shows |
 |---|---|
 | # | Row number. |
-| Severity | Critical, High, Medium or Low. A comment on the cell explains a rating that differs from the usual rule, or names the special rule above that it comes from. |
+| Severity | Critical, High, Medium or Low. |
+| Severity computation | Hidden column (unhide column C to read it). The steps behind the rating: the rule it starts from, any step up or down, the money-term rule, and the result. |
 | Type | What kind of issue it is: a Start2 standard clause that is missing, partly covered or contradicted; a client-added clause (with Start2's position: accept, accept with conditions, escalate or reject); another unusual clause; a money issue; a document check that failed; or a missing document. |
 | Clause | The Start2 standard clause, client clause or check concerned. |
 | Where | The clause number and page in the contract. |
 | Quote | The exact words from the contract, with the key words in bold. |
-| Issue | What the clause says, what it means for Start2 in practice, and how it differs from Start2's standard. |
-| Action | What to do next, who should do it, what to ask the client for, and a fallback if they say no. |
+| Issue | One to three short points in plain words, one problem each. For example: "Not consistent with standard contract, no payment on signing." |
+| Action | One short point: the first thing Start2 should do. For example: "Ask client for 50% payment on signing." |
 | Suggested language | For a Start2 standard clause, Start2's standard wording with its terms (party names, fee, service and so on) replaced by the contract's own. Which terms to replace is a judgement made by the AI, so read the wording before sending it. For other issues, wording written for that issue where a change is asked. Blank otherwise. |
 
-Low and no-action items are kept short; Critical, High and Medium items are explained in full.
 
 ### Coverage
 One row for each of Start2's 34 standard clauses, so you can see at a glance what the contract covers.
@@ -112,7 +112,7 @@ One row for each of Start2's 34 standard clauses, so you can see at a glance wha
 | Column | What it shows |
 |---|---|
 | ID, Clause | The Start2 standard clause. |
-| Base severity | The starting rating if the clause is missing or contradicted, before the adjustments and special rules described above. Used for Severity only when the clause has no issue on the Findings sheet. |
+| Base severity | The starting rating if the clause is missing or contradicted, before the adjustments and special rules described above (including the money-term rule). Used for Severity only when the clause has no issue on the Findings sheet. |
 | Verdict | Conforming (meets the standard), Partial (something is missing), Deviant (contradicts the standard), Missing, Not supplied (the contract leaves this topic to a document that was not attached), or N/A. |
 | Where | Where the clause is in the contract. |
 | Severity | The most serious rating among this clause's issues on the Findings sheet (for Not supplied, the issue for the missing document), so the two sheets always agree. It updates if you change a rating on Findings. A clause with no issue shows "-" if it conforms, otherwise the rating worked out from the verdict and base severity. |

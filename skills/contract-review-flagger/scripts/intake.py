@@ -6,14 +6,14 @@ Usage: intake.py <document.json> [start2_entities.json]
 Collects everything the review needs from the user, so it can run without stopping again:
   1. Start2 entity and role: known Start2 entities found, and any other "Start2" names to confirm.
   2. Outside documents the contract names (general conditions, bid, policies, links): can the user supply them?
-  3. Plain-language explanations: explain legal terms and clause codes where used? (summary.explain_terms)
-  4. Only when the file has comments: should they be considered? (summary.consider_comments)
+  3. Only when the file has comments: should they be considered? (summary.consider_comments)
 Text in another language is not mentioned at intake; it is flagged on the Checks sheet (rubric section 0).
-Every contract is treated as not yet signed, so the purpose of the review is not asked.
+Every contract is treated as not yet signed, so the purpose of the review is not asked. Legal terms are always explained
+in plain words (summary.explain_terms true), so that is not asked either; set it false only if the requester asks.
 Prints a draft of the questions only. Claude fills the bracketed prompts (the role guess, documents the patterns missed)
 inside the questions and deletes the brackets, then sends the questions as one message with nothing
 else: no introduction, no first-read summary or observations, no notes, no closing line. It waits for the answer and
-records it in review.json (summary.explain_terms, summary.consider_comments, documents_not_supplied).
+records it in review.json (summary.consider_comments, documents_not_supplied).
 """
 import json
 import re
@@ -84,10 +84,9 @@ def main(doc_path, ent_path=None):
     for name, pages in sorted(docs.values(), key=lambda x: min((p or 0) for p in x[1])):
         out.append(f"   - {name} ({pp(pages)})")
     out.append("   [Remove names that are attached or are only statutes or arbitration rules; add any the patterns missed.]")
-    out += ["", "3. Should legal terms be explained in plain words where they are used? (Yes or No)"]
     if comments:
         authors = ", ".join(sorted({c.get("author") or "unknown" for c in comments}))
-        out += ["", f"4. Should the {len(comments)} comment(s) in the file (by {authors}) be considered? (Yes or No)"]
+        out += ["", f"3. Should the {len(comments)} comment(s) in the file (by {authors}) be considered? (Yes or No)"]
     print("\n".join(out))
 
 
