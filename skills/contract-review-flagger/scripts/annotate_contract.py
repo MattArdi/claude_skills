@@ -6,7 +6,7 @@ Usage: annotate_contract.py <contract.pdf|.docx> <review.json> <out.pdf|.docx> [
 Every finding with a real quote (not a placeholder such as "(clause absent)") becomes a comment anchored on each
 excerpt of its quote ('...' separates excerpts), formatted:
     Severity: C|H|M|L      (Critical, High, Medium, Low)
-    Issue: every Issue point, one per line (on the same line when there is only one)
+    Issue: the finding's first Issue point
     Action: the finding's Action
 with the three labels in bold (Word comments; rich text in PDF viewers that support it, plain text elsewhere).
 Each PDF comment is written as Acrobat writes its own, so readers treat it as an editable note: a pop-up note window,
@@ -42,16 +42,12 @@ def points(v):
 
 
 def comment_lines(f):
-    """[(label, text)] for the comment body: one line per Issue point, as on the Findings sheet.
-    A line with an empty label continues the Issue."""
+    """[(label, text)] for the comment body."""
     issue = points(f.get("issue"))
     action = points(f.get("action"))
-    if len(issue) > 1:
-        body = [("Issue:", "")] + [("", f"• {x}") for x in issue]
-    else:
-        body = [("Issue:", issue[0] if issue else "")]
-    return ([("Severity:", SEV_LETTER.get(f.get("severity"), f.get("severity") or ""))] + body
-            + [("Action:", " ".join(action))])
+    return [("Severity:", SEV_LETTER.get(f.get("severity"), f.get("severity") or "")),
+            ("Issue:", issue[0] if issue else ""),
+            ("Action:", " ".join(action))]
 
 
 def excerpts(quote):
@@ -150,12 +146,11 @@ def pdf_annotate(src, review, out, author):
 
     def add(page_no, subtype, rect, f, quads=None):
         lines = comment_lines(f)
-        plain = "\n".join(f"{a} {b}".strip() for a, b in lines)
+        plain = "\n".join(f"{a} {b}" for a, b in lines)
         rich = ('<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" '
                 'xfa:APIVersion="Acrobat:23.0.0" xfa:spec="2.0.2">'
-                + "".join(f'<p dir="ltr">' + (f'<span dir="ltr" {rc_style.format(w="bold")}>{escape(a)}</span>' if a else "")
-                          + (f'<span dir="ltr" {rc_style.format(w="normal")}>{" " if a else ""}{escape(b)}</span>' if b else "")
-                          + "</p>" for a, b in lines) + "</body>")
+                + "".join(f'<p dir="ltr"><span dir="ltr" {rc_style.format(w="bold")}>{escape(a)}</span>'
+                          f'<span dir="ltr" {rc_style.format(w="normal")}> {escape(b)}</span></p>' for a, b in lines) + "</body>")
         colour = COLOURS.get(f.get("severity"), (1, 1, 0))
         d = DictionaryObject({
             NameObject("/Type"): NameObject("/Annot"), NameObject("/Subtype"): NameObject(subtype),
@@ -290,8 +285,7 @@ def docx_annotate(src, review, out, author):
             cp = c.paragraphs[0]
             for k, (label, body) in enumerate(comment_lines(f)):
                 if k: cp = c.add_paragraph()
-                if label:
-                    cp.add_run(label + (" " if body else "")).bold = True
+                cp.add_run(label + " ").bold = True
                 cp.add_run(body)
             placed += 1
     doc.save(out)

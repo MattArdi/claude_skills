@@ -185,7 +185,7 @@ Cover, in this order where they apply:
 1. What the contract says or leaves out, plainly: "Start2 gets nothing when the contract is signed. The first money comes after the first stage."
 2. What that could mean for Start2 in real life: "Start2 would pay mentors and venues for months before Canada pays anything."
 3. How Start2's standard contract is different: "Start2's standard contract asks for half the money at signing, paid within 7 days."
-Put the most important point first. The points also appear, one per line, in the comment on the quote in the annotated contract. Do not state or justify the severity, the verdict (Partial, Deviant) or the type: the Severity, Severity computation and Type columns show them. No recommendations: they belong in the Action.
+Put the most important point first; the first point also becomes the Issue line of the comment in the annotated contract. Do not state or justify the severity, the verdict (Partial, Deviant) or the type: the Severity, Severity computation and Type columns show them. No recommendations: they belong in the Action.
 
 **`action`** is one point: the first thing Start2 should do, nothing after it. Start with a verb, about 10 words, never more than 15: "Ask client for 50% payment on signing.", "Ask client to cap liability at 2x the fee.", "Confirm with deal owner the 50/50 split is intended.", "Escalate to the CEO before signing.". No fallback, no "if they decline", no list of steps, no who-approves explanation. When the Suggested language column will be filled, "Propose the wording in Suggested language." is enough. Never put command text or script names in the Action. A no-action finding: "No action needed: <why, in a few words>."
 

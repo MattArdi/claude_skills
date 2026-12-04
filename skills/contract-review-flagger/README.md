@@ -146,15 +146,11 @@ Every outside document the contract relies on that was not attached, such as gen
 
 A copy of the contract (PDF or Word, same format as the original) with every quoted passage from the Findings sheet marked as a comment, so the issues can be read in place:
 
-> **Severity:** C
-> **Issue:**
-> • Start2 gets no money when the contract is signed. The first payment comes only after the first stage is finished.
-> • Most of the money, SGD 50,685 of SGD 59,405, is paid only after the whole programme is over.
-> • Canada then has 30 days to pay, so Start2 pays mentors and venues for months before being paid.
-> • Start2's standard contract asks for half the money at signing, paid within 7 days.
+> **Severity:** H
+> **Issue:** Paid 30 days after delivery and invoice; standard is 7 days.
 > **Action:** Ask Canada for 50% payment on signing, due within 7 days.
 
-- Severity is C, H, M or L. The Issue lists the same points as the Findings sheet.
+- Severity is C, H, M or L. The Issue line is the finding's first (most important) point; the full list is on the Findings sheet.
 - In a PDF, each passage is highlighted in its rating's colour (red Critical, orange High, yellow Medium, blue Low). Pages that are only a picture, such as scanned annexes, get a note in the left margin instead.
 - A PDF that was signed electronically keeps its original signed content; viewers may show that comments were added after signing.
 - The comments show the name "Contract review" unless another name is asked for. Each PDF comment is built the way Adobe Acrobat builds its own (a pop-up note, a unique ID, dates and a drawn highlight), so it can be opened, edited, replied to or deleted in Acrobat or Acrobat Reader. Browser viewers such as Chrome's cannot edit comments at all. Whether Word lets someone else edit a comment depends on the Word version: copy the text into a new comment to make it your own.
