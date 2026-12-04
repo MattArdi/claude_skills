@@ -29,7 +29,7 @@ It works on English contracts where Start2 delivers a service or programme. The 
 
 1. **You share the contract.** Upload it and ask for a review.
 2. **You answer two quick questions (three if the file has comments).** Before starting, the tool sends one message asking:
-   - which Start2 company is signing, and in what role;
+   - which Start2 company is signing, and in what role (Start2's own companies are recognised automatically: Start2 Group Pte. Ltd. in Singapore, Start2 Group K.K. in Japan, Start2 Group India Private Limited, Start2 Group Korea Ltd. and Deruchuang Consulting Management (Shanghai) Co., Ltd. in China; any other Start2 name is checked with you);
    - whether you can send any documents the contract mentions but that are not attached (for example general conditions or the original proposal);
    - if the file has reviewer comments, whether they should be considered (as proposals, never as contract text) or ignored.
 
@@ -101,7 +101,7 @@ One row per issue, most serious first.
 | Clause | The Start2 standard clause, client clause or check concerned. |
 | Where | The clause number and page in the contract. |
 | Quote | The exact words from the contract, with the key words in bold. |
-| Issue | One to three short points in plain words, one problem each. For example: "Not consistent with standard contract, no payment on signing." |
+| Issue | Two to four simple points (one or two for minor items), written so that someone aged 10 to 15 could follow them: what the contract says, what could happen to Start2, and how Start2's standard contract is different. For example: "Start2 gets no money when the contract is signed. The first payment comes only after the first stage is finished." |
 | Action | One short point: the first thing Start2 should do. For example: "Ask client for 50% payment on signing." |
 | Suggested language | For a Start2 standard clause, Start2's standard wording with its terms (party names, fee, service and so on) replaced by the contract's own. Which terms to replace is a judgement made by the AI, so read the wording before sending it. For other issues, wording written for that issue where a change is asked. Blank otherwise. |
 

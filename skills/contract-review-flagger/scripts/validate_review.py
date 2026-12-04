@@ -10,7 +10,7 @@ for money findings), a missing severity_reason or one whose 'Result:' step diffe
 Deviant finding on a clause whose coverage verdict is Conforming or N/A, a non-conforming
 verdict without a finding, a failed check without a finding, quotes that cannot be verified because the document is
 scanned (verify the cited page by eye), quotes cut off mid-sentence or with nothing in **bold**, an Issue that is not a list
-of one to three short points, an Action that is more than one short first step, command text left in Action, documents not
+of two to four simple points, an Action that is more than one short first step, command text left in Action, documents not
 supplied without a finding, legal terms or clause codes left unexplained (plain_language.py, unless summary.explain_terms is false),
 an Issue that states or justifies the severity or verdict, a no-action finding not lowered one level,
 document references that miss a paragraph where the document is named, a Not supplied coverage verdict without a
@@ -40,9 +40,12 @@ RESULTS = {"Pass", "Fail", "N/A", "Cannot verify"}
 ROLE = {"Provider", "Buyer", "Other"}
 CTYPE = {"Service", "Funding", "Vendor", "Other"}
 REQ_SUMMARY = ["contract", "file", "contract_type", "paper", "our_entity", "our_role", "role_basis", "counterparty"]
-# point form (rubric section 9): Issue is 1 to 3 points, Action is one point (Start2's first step); each point short
-MAX_POINTS = 3
-MAX_WORDS = 15
+# point form (rubric section 9): Issue is 2 to 4 simple points (1 or 2 for Low and no-action findings), each up to
+# 25 words; Action is one point of up to 15 words (Start2's first step)
+MAX_POINTS = 4
+MIN_POINTS = 2
+ISSUE_WORDS = 25
+ACTION_WORDS = 15
 FALLBACK = re.compile(r"\b(?:if (?:the \w+ |they |it |\w+ )?(?:declines?|refuses?|rejects?|resists?|says? no|disagrees?)|fallback|otherwise|failing that)\b", re.I)
 # Money findings are at least High (rubric section 8): these clause IDs, Commercial findings, these playbook rows, and any
 # finding with "money": true.
@@ -173,16 +176,18 @@ def main(std_path, rev_path, doc_path=None):
                          " columns show it, so leave it out (the reasoning goes in severity_reason)")
         no_action = f.get("action_required") is False
         if not isinstance(f.get("issue"), list):
-            warns.append(f"{tag}: issue is not a list; write it as one to three short points (rubric section 9)")
+            warns.append(f"{tag}: issue is not a list; write it as two to four simple points (rubric section 9)")
         if len(ipts) > MAX_POINTS:
-            warns.append(f"{tag}: issue has {len(ipts)} points; keep the {MAX_POINTS} that matter most, one problem per point")
+            warns.append(f"{tag}: issue has {len(ipts)} points; keep the {MAX_POINTS} that matter most, one idea per point")
+        if ipts and len(ipts) < MIN_POINTS and not no_action and f.get("severity") != "Low":
+            warns.append(f"{tag}: issue has 1 point; add what it means for Start2 in practice, in simple words (rubric section 9)")
         for j, pt in enumerate(ipts, 1):
-            if len(pt.split()) > MAX_WORDS:
-                warns.append(f"{tag}: issue point {j} has {len(pt.split())} words; cut it to {MAX_WORDS} or fewer, plain words")
+            if len(pt.split()) > ISSUE_WORDS:
+                warns.append(f"{tag}: issue point {j} has {len(pt.split())} words; cut it to {ISSUE_WORDS} or fewer, simple words")
         if len(apts) > 1 or len(re.findall(r"[.;!?](?:\s|$)", action_txt.rstrip(".;!? "))) > 0:
             warns.append(f"{tag}: action has more than one step; give only Start2's first step, as one short point")
-        if len(action_txt.split()) > MAX_WORDS:
-            warns.append(f"{tag}: action has {len(action_txt.split())} words; cut it to {MAX_WORDS} or fewer")
+        if len(action_txt.split()) > ACTION_WORDS:
+            warns.append(f"{tag}: action has {len(action_txt.split())} words; cut it to {ACTION_WORDS} or fewer")
         if FALLBACK.search(action_txt) and not no_action:
             warns.append(f"{tag}: action gives a fallback ({FALLBACK.search(action_txt).group(0)!r}); give only Start2's first step")
         if no_action and not action_txt.startswith("No action needed"):

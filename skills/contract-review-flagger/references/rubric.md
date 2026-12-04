@@ -38,12 +38,13 @@ Send it as one message and wait. Record the answers: `summary.consider_comments`
 Plain-language explanations are always on: set `summary.explain_terms` to true without asking. Set it to false only when the user asks for it (for example "no plain-language explanations" in the request or the intake reply).
 
 ## 2. Role
-Run `scripts/match_entities.py`. Start2 Asia is the only entity treated as ours.
-1. **KNOWN** (Start2 Asia named): that party is ours.
-2. **FLAG** (any other name containing "Start2", including the bare word): ask in the intake message (section 1a) which name was found and where, and whether it is a Start2 entity of ours and in what role.
-3. Nothing found: guess. Signals: who performs the service and who pays; names that resemble Start2; who the standards' provider protections would protect (mentors, methodology, programme delivery).
-4. Role is Provider (we deliver), Buyer (we pay a vendor) or Other (neither). Write `our_entity`, `our_role` and a one-sentence `role_basis` containing "assumed" when guessed.
-5. Provider: run the full review. Buyer or Other: do not apply the standards. Set every coverage verdict to N/A with note "Not assessed: not provider-side", report only role-neutral findings (checks, commercial arithmetic, internal contradictions, blank or missing content), and let the Summary "To confirm" line read "Not assessed".
+Run `scripts/match_entities.py`. The entities in `references/start2_entities.json` are ours: Start2 Group Pte. Ltd. (Singapore), Start2 Group K.K. (Japan), Start2 Group India Private Limited (India), Start2 Group Korea Ltd. (South Korea), Deruchuang Consulting Management (Shanghai) Co., Ltd. (China), and the trading name Start2 Asia.
+1. **KNOWN** (a listed entity named, by its name or an alias, in any case or script): that party is ours.
+2. **FLAG** (any other name containing "Start2", including "Start2" or "Start2 Group" on their own when no listed entity is named): ask in the intake message (section 1a) which name was found and where, and whether it is a Start2 entity of ours and in what role.
+3. **Right entity for the deal** (`PARTIES`): the contracting entity should be the listed entity of the country where the service is delivered or the client is based, with its name exactly as listed. A different listed entity (for example the Japan entity on a Singapore programme), or a registration number that differs from the one listed, is a Deviant `PARTIES` finding at its base severity (Critical). The list holds no bank details: check 7 compares bank details with the named entity by eye.
+4. Nothing found: guess. Signals: who performs the service and who pays; names that resemble Start2; who the standards' provider protections would protect (mentors, methodology, programme delivery).
+5. Role is Provider (we deliver), Buyer (we pay a vendor) or Other (neither). Write `our_entity`, `our_role` and a one-sentence `role_basis` containing "assumed" when guessed.
+6. Provider: run the full review. Buyer or Other: do not apply the standards. Set every coverage verdict to N/A with note "Not assessed: not provider-side", report only role-neutral findings (checks, commercial arithmetic, internal contradictions, blank or missing content), and let the Summary "To confirm" line read "Not assessed".
 
 ## 3. Facts to extract (Summary, Key facts)
 Parties and addresses, signing date, term and end date, fee or funding amounts with currency and tax treatment, payment schedule, percentages and their arithmetic (use `run_checks.py` info), governing law and forum, language, list of annexes present or absent. Give the clause and page for each.
@@ -174,18 +175,21 @@ Fee, currency, tax, payment trigger and due date, term dates, balance amounts, c
 **No action needed.** Set `"action_required": false` when Start2 has nothing to do about the finding: no negotiation, no internal check, no change to how the work is delivered, only noting it. Typical cases: a client clause within Start2's position, a standard government term that cannot be changed and has no practical effect on delivery or payment, a slip with no consequence. The Action then starts "No action needed:" and says why in a few words (for example "No action needed: Start2 has no office in Canada."). Lower the severity one level. If any step remains, even a check, the finding needs action and keeps its severity. Critical and High findings that remain after the reduction still go to a person to confirm.
 
 ## 9. Writing findings
-Findings are read by colleagues who may not be lawyers and who want the point at a glance. Issue and Action are short points in plain words. Shorter is better. No flowery language, no padding, no repetition of the quote.
+Findings are read by colleagues who may not be lawyers and who want the point at a glance. Write the Issue so that a 10 to 15 year old could follow it: simple everyday words, short sentences, and enough detail to see why it matters. The Action stays one short step. No flowery language, no padding, no repetition of the quote.
 
-**`issue`** is a list of one to three points. Each point:
-- states one problem, as briefly as possible: about 12 words, never more than 15;
-- uses everyday words: "Not consistent with standard contract, no payment on signing.", "Client can deduct its claims from our invoices.", "No limit on Start2's liability for data breaches.";
-- may be a fragment; no need for full sentences;
-- says what the contract says or lacks and how it differs from the Start2 standard, not the background or the theory.
-Put the most important point first. Do not state or justify the severity, the verdict (Partial, Deviant) or the type: the Severity, Severity computation and Type columns show them. No recommendations: they belong in the Action.
+**`issue`** is a list of points: two to four for Critical, High and Medium findings, one or two for Low and no-action findings. Each point:
+- holds one idea in one or two short sentences, never more than 25 words;
+- uses words a 12-year-old knows. No legal terms, no Latin, no clause codes, no abbreviations a child would not know ("SOW" becomes "the work plan"). Say what the words mean instead: "Canada can take money it says it is owed out of what it pays Start2", not "set-off";
+- uses real numbers from the contract (amounts, days, dates) so the reader sees the size of the problem.
+Cover, in this order where they apply:
+1. What the contract says or leaves out, plainly: "Start2 gets nothing when the contract is signed. The first money comes after the first stage."
+2. What that could mean for Start2 in real life: "Start2 would pay mentors and venues for months before Canada pays anything."
+3. How Start2's standard contract is different: "Start2's standard contract asks for half the money at signing, paid within 7 days."
+Put the most important point first; the first point also becomes the Issue line of the comment in the annotated contract. Do not state or justify the severity, the verdict (Partial, Deviant) or the type: the Severity, Severity computation and Type columns show them. No recommendations: they belong in the Action.
 
 **`action`** is one point: the first thing Start2 should do, nothing after it. Start with a verb, about 10 words, never more than 15: "Ask client for 50% payment on signing.", "Ask client to cap liability at 2x the fee.", "Confirm with deal owner the 50/50 split is intended.", "Escalate to the CEO before signing.". No fallback, no "if they decline", no list of steps, no who-approves explanation. When the Suggested language column will be filled, "Propose the wording in Suggested language." is enough. Never put command text or script names in the Action. A no-action finding: "No action needed: <why, in a few words>."
 
-**Plain language** (always on; skip only when `summary.explain_terms` is false because the user asked). Prefer an everyday phrase to a legal term: "deduct its claims from our invoices" rather than "set-off", "exception" rather than "carve-out". When a legal term is needed, add a gloss of a few words in brackets straight after it: "set-off (deducting claims from payments)". Refer to Start2 standard clauses by name, "Start2 force majeure standard", or with the code in brackets, "(FM)", never the bare code. Before validating, run `scripts/plain_language.py S/references/standards.json W/review.json`; it lists every term and code from `references/plain_terms.json` left unexplained in Issue, Action, coverage notes, check evidence and document rows. Rewrite each one. The workbook adds a "Terms used" line to any cell still holding an unexplained term, but that is a safety net. Add new terms to `plain_terms.json` when a review uses one it does not list.
+**Plain language** (always on; skip only when `summary.explain_terms` is false because the user asked). Avoid legal terms altogether in the Issue; say what happens instead. If one is unavoidable, explain it in a few words in brackets straight after it: "an indemnity (a promise to pay for the other side's losses)". The Action may name a term the reader needs to ask for, with the same short explanation. Refer to Start2 standard clauses by what they do ("Start2's standard contract"), never by code. Before validating, run `scripts/plain_language.py S/references/standards.json W/review.json`; it lists every term and code from `references/plain_terms.json` left unexplained in Issue, Action, coverage notes, check evidence and document rows. Rewrite each one. The workbook adds a "Terms used" line to any cell still holding an unexplained term, but that is a safety net. Add new terms to `plain_terms.json` when a review uses one it does not list.
 
 The Suggested language column is filled automatically from the standard for standard clauses; for client, unclassified and commercial findings where a change is asked, write `suggested_language` in the finding.
 
@@ -193,15 +197,15 @@ The Suggested language column is filled automatically from the standard for stan
 
 Examples:
 - Payment split, client paper.
-  - Issue: ["Not consistent with standard contract, no payment on signing.", "Middle 50% due \"midway\", no named deliverable.", "Payment due 45 days after invoice; standard is 7."]
-  - Action: "Ask client for 50% payment on signing."
-- Force majeure, government contract.
-  - Issue: ["Only Canada may terminate after 30 days' delay.", "Start2 cannot recover costs already spent on the cancelled programme.", "Work-around plan due within 15 working days or protection is lost."]
+  - Issue: ["Start2 gets no money when the contract is signed. The first payment comes only after the first stage is finished.", "Most of the money, SGD 50,685 of SGD 59,405, comes after the whole programme is over.", "Canada then has 30 days to pay, so Start2 pays mentors and venues for months before being paid.", "Start2's standard contract asks for half the money at signing, paid within 7 days."]
+  - Action: "Ask Canada for 50% payment on signing, due within 7 days."
+- Delay clause, government contract.
+  - Issue: ["If something outside Start2's control causes a delay, Start2 must tell Canada at once and send a plan within 15 working days.", "If the delay lasts 30 days, only Canada can end the contract, and Start2 gets nothing back for money already spent.", "Start2's standard contract treats both sides the same and pays back costs already spent."]
   - Action: "Ask Canada to pay work done and committed costs on termination."
 - Non-solicitation missing, no action.
-  - Issue: ["No clause stopping the client hiring Start2's mentors."]
-  - Action: "No action needed: client unlikely to hire our mentors."
-- Too long (do not write this): "Clause 11 is Canada's version of a force majeure clause, which excuses delay caused by events outside a party's control, and it treats a delay as an Excusable Delay only if..."
+  - Issue: ["Nothing stops the startups or Canada from hiring Start2's mentors directly after the programme."]
+  - Action: "No action needed: Canada is unlikely to hire our mentors."
+- Not like this: "Excusable Delay protects Contractor only; 30-day termination right, no cost claims." (legal shorthand a young reader cannot follow) or a long paragraph that repeats the clause.
 
 Other rules:
 - Order does not matter; the workbook sorts by severity.

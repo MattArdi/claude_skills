@@ -1,6 +1,26 @@
 {
- "note": "Start2 Asia is the only entity treated as ours. Any other name containing 'Start2' is flagged and confirmed with the user before the review continues.",
+ "note": "Start2's acceptable contracting entities. A contract party matching one of these (by name or alias, ignoring case and punctuation) is ours. Any other name containing 'Start2' is flagged and confirmed with the user in the intake message. Bank account details are deliberately not stored here; check them against the finance team's records. Source: Start2_Details.xlsx supplied by the requester, December 2026.",
  "entities": [
-  {"name": "Start2 Asia", "aliases": ["Start2 Asia"], "status": "confirmed"}
+  {"name": "Start2 Group Pte. Ltd.", "country": "Singapore", "registration_no": "201734553W",
+   "aliases": ["Start2 Group Pte. Ltd.", "Start2 Group Pte Ltd", "Start2 Group Private Limited"],
+   "status": "confirmed"},
+  {"name": "Start2 Group K.K.", "country": "Japan", "registration_no": "4010401176533",
+   "aliases": ["Start2 Group K.K.", "Start2 Group KK", "Start2 Group Kabushiki Kaisha", "Start2 Group 株式会社"],
+   "status": "confirmed"},
+  {"name": "Start2 Group India Private Limited", "country": "India", "registration_no": "U70200KA2023FTC181284",
+   "aliases": ["Start2 Group India Private Limited", "Start2 Group India Pvt. Ltd.", "Start2 Group India Pvt Ltd"],
+   "status": "confirmed"},
+  {"name": "Start2 Group Korea Ltd.", "country": "South Korea", "registration_no": "341-86-03649",
+   "aliases": ["Start2 Group Korea Ltd.", "Start2 Group Korea Limited", "스타트투그룹코리아 유한회사", "스타트투그룹코리아"],
+   "status": "confirmed"},
+  {"name": "Deruchuang Consulting Management (Shanghai) Co., Ltd.", "country": "China", "registration_no": null,
+   "tax_id": "91310115MACQC6BJX7",
+   "address": "Room 368, Section 302, No. 211 Fute North Road, China (Shanghai) Pilot Free Trade Zone",
+   "aliases": ["Deruchuang Consulting Management (Shanghai) Co., Ltd.", "Deruchuang Consulting Management (Shanghai) Co. Ltd",
+               "德入创咨询管理(上海)有限公司", "德入创咨询管理（上海）有限公司"],
+   "note_registration": "The source sheet's Company Identification No was stored as a rounded number (4.1000002202308e+19) and could not be recovered; the tax ID (unified social credit code) is recorded instead.",
+   "status": "confirmed"},
+  {"name": "Start2 Asia", "country": null, "registration_no": null, "aliases": ["Start2 Asia"],
+   "status": "confirmed", "note_registration": "Trading name used in the standards; not a registered entity in the source sheet."}
  ]
 }

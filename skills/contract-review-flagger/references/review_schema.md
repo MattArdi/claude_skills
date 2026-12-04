@@ -27,7 +27,7 @@ The file Claude writes after reading a contract. `build_review_workbook.py` turn
      "clause": "standard clause ID (LOL), playbook row name, 'Check 3', or the document name for Not supplied",
      "where": "13.1 (p. 10) | Not in contract",
      "quote": "verbatim full sentence or sub-clause, the critical words in **bold**; excerpts joined by '...'; '(clause absent)' when nothing exists",
-     "issue": ["one to three short points, one problem each, at most 15 words: Not consistent with standard contract, no payment on signing."],
+     "issue": ["two to four simple points (one or two for Low), each at most 25 words, written so a 10 to 15 year old could follow: Start2 gets no money when the contract is signed.", "..."],
      "action": "one point, Start2's first step only, at most 15 words: Ask client for 50% payment on signing.",
      "subjective": true,
      "action_required": false,
@@ -55,7 +55,7 @@ The file Claude writes after reading a contract. `build_review_workbook.py` turn
 }
 ```
 
-`issue` is a list of short points and `action` a single short point (rubric section 9); the workbook shows both as
+`issue` is a list of simple points and `action` a single short point (rubric section 9); the workbook shows both as
 bullets. `severity_reason` is a list of steps from the starting rule to the result (rubric section 8), ending
 "Result: <severity>"; it fills the hidden Severity computation column. `money` (boolean) marks a money finding that the
 default list (FEE, SETOFF, LATEPAY, COSTREC, LOL, INDEM, Commercial findings, the money playbook rows) does not catch.
@@ -78,7 +78,7 @@ Rules enforced by `validate_review.py`:
 - Unless `explain_terms` is false, a legal term or Start2 clause code left unexplained (`plain_language.py`) gives a warning and the workbook adds a "Terms used" line for it. When false, neither happens.
 - An Issue that states or justifies the severity or verdict ("rated High", "raised one level", "rates this Partial") gives a warning.
 - Document references: every quote must be found in the document (error), and a paragraph matching `search` that no reference covers gives a warning.
-- A quote with subjective wording but no `subjective` flag, a quote with no bold part and a quote that ends mid-sentence each give a warning. So does an issue that is not a list, has more than 3 points or a point over 15 words, and an action over 15 words, with more than one step, or with a fallback ("if they decline").
+- A quote with subjective wording but no `subjective` flag, a quote with no bold part and a quote that ends mid-sentence each give a warning. So does an issue that is not a list, has more than 4 points, a point over 25 words, or only 1 point on a Critical, High or Medium finding, and an action over 15 words, with more than one step, or with a fallback ("if they decline").
 - A check with result Pass, Fail or Cannot verify and no `location` gives a warning. So does a coverage note under 12 words (Missing, Partial, Deviant, Not supplied) or 6 words (otherwise), a playbook row with no `client_screen` decision, and a figure with a unit (days, months, %) stated in the Issue but absent from its quote, outside sentences about the Start2 standard. A `client_screen` value that is neither "No match" nor a finding's clause is an error.
 - A failed check with no `correct` list gives a warning; `correct` must be a list of strings. A `covered_by` that names no finding's clause is an error.
 - Text in another language without check 5 `Cannot verify` and a Critical `Check 5` finding gives a warning; so do comments without `consider_comments`.

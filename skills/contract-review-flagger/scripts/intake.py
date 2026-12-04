@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from match_entities import START2, n  # noqa: E402
+from match_entities import START2, classify, known_in, load as load_entities, n  # noqa: E402
 from run_checks import ANNEX_HEAD, ANNEX_PLURAL, ANNEX_REF, doc_refs  # noqa: E402
 
 UPPER = re.compile(r"START2(?:\s+[A-Z0-9&.,'()-]+){0,4}")  # cover pages often print the name in capitals
@@ -44,21 +44,20 @@ def snippet(text, start):
 
 
 def main(doc_path, ent_path=None):
-    ent_path = ent_path or Path(__file__).parent.parent / "references" / "start2_entities.json"
     doc = json.load(open(doc_path))
-    ents = json.load(open(ent_path))["entities"]
-    keys = {n(x): e["name"] for e in ents for x in [e["name"]] + e.get("aliases", []) if len(n(x)) >= 4}
+    ents, keys = load_entities(ent_path)
 
     known, flagged, docs = {}, {}, {}
     for p in doc["paragraphs"]:
+        listed = known_in(p["text"], keys)  # listed entities, including names without "Start2" in them
+        for ent, _ in listed:
+            known.setdefault(ent, set()).add(p["page"])
         for m in list(START2.finditer(p["text"])) + list(UPPER.finditer(p["text"])):
             cand = m.group(0).strip(" ,.")
-            hit = next((v for k, v in keys.items() if k in n(cand)), None)
-            if hit:
-                known.setdefault(hit, set()).add(p["page"])
-            else:
-                key = core(cand) or n(cand)
-                flagged.setdefault(key, [cand, set()])[1].add(p["page"])
+            if classify(cand, keys) or listed:
+                continue
+            key = core(cand) or n(cand)
+            flagged.setdefault(key, [cand, set()])[1].add(p["page"])
         for m in doc_refs(p["text"]):
             name = re.sub(r"\s+", " ", m.group(0)).strip()
             if TRIGGER.match(name):
@@ -77,9 +76,17 @@ def main(doc_path, ent_path=None):
     def pp(pages):
         pages = sorted(p for p in pages if p is not None)
         return ("p. " if len(pages) == 1 else "pp. ") + ", ".join(map(str, pages)) if pages else "no page numbers"
-    names = [f"{name} ({pp(pages)})" for name, pages in known.items()] + [f"'{name}' ({pp(pages)})" for name, pages in flagged.values()]
-    out = ["1. Start2 entity and role: " + (f"is {', '.join(names)} our entity, " if names else "which Start2 entity is ours, ")
-           + "and is Start2 [the party and role you guess, for example the Provider]?"]
+    if known:  # shorthand for the listed entity already named ("Start2", "Start2 Group's", "About Start2 Group")
+        flagged = {k: v for k, v in flagged.items() if re.sub(r"\b(?:s|group|website|team|office)\b", "", k).strip() != "start2"}
+    listed = [f"{name} ({pp(pages)})" for name, pages in known.items()]
+    other = [f"'{name}' ({pp(pages)})" for name, pages in flagged.values()]
+    role = "[the party and role you guess, for example the Provider]"
+    if listed:
+        head = f"{', '.join(listed)} {'is a listed Start2 entity' if len(listed) == 1 else 'are listed Start2 entities'}. "
+        head += f"Is {', '.join(other)} ours too, and is Start2 {role}?" if other else f"Is Start2 {role}?"
+    else:
+        head = (f"Is {', '.join(other)} our entity" if other else "Which Start2 entity is ours") + f", and is Start2 {role}?"
+    out = ["1. Start2 entity and role: " + head]
     out += ["", "2. Can you send any of these documents the contract names but does not attach?"]
     for name, pages in sorted(docs.values(), key=lambda x: min((p or 0) for p in x[1])):
         out.append(f"   - {name} ({pp(pages)})")

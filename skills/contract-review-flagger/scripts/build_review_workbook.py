@@ -183,7 +183,7 @@ def readme(ws):
         ("Clause", "Standard clause ID (for example LOL), the playbook row name, or Check n."),
         ("Where", "Contract clause number and page, for example 13.1 (p. 10). 'Not in contract' for an absent clause."),
         ("Quote", "Verbatim text from the contract: the full sentence or sub-clause, with the words the finding turns on in bold. '...' marks text left out between excerpts. Scanned contracts are transcribed from page images, so check the page before relying on a quote."),
-        ("Issue", "One to three short points in plain words, one problem per point: what the contract says or lacks and how it differs from the Start2 standard."),
+        ("Issue", "Two to four simple points (one or two for Low items), in everyday words: what the contract says or leaves out, what that could mean for Start2, and how Start2's standard contract is different."),
         ("Action", "One short point: the first thing Start2 should do."),
         ("Suggested language", "Wording to propose to the counterparty. For a standard clause, the Start2 standard language with its terms (parties, fee, service and so on) replaced by the contract's own, chosen by judgement, so read it before sending; otherwise wording written for this finding."),
         ("S", "Sheet: Coverage (one row per standard clause)"),
