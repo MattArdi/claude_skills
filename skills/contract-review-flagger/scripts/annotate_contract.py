@@ -9,6 +9,8 @@ excerpt of its quote ('...' separates excerpts), formatted:
     Issue: the finding's first Issue point
     Action: the finding's Action
 with the three labels in bold (Word comments; rich text in PDF viewers that support it, plain text elsewhere).
+Each PDF comment is written as Acrobat writes its own, so readers treat it as an editable note: a pop-up note window,
+a unique ID (/NM), creation and modified dates, and an appearance stream for the highlight or note icon.
 
 PDF: each excerpt is highlighted and the comment sits on the highlight. Word positions come from `pdftotext
 -bbox-layout`. A page with no text layer (scanned or image-only) gets a sticky note in the left margin instead,
@@ -24,6 +26,8 @@ import json
 import re
 import subprocess
 import sys
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -112,25 +116,64 @@ def pdf_annotate(src, review, out, author):
     words = pdf_words(src)
     missed, placed, notes = [], 0, {}
 
+    from pypdf.annotations import Popup
+    from pypdf.generic import BooleanObject, StreamObject
+    now = datetime.now(timezone.utc).strftime("D:%Y%m%d%H%M%S+00'00'")
+    rc_style = 'style="font-size:10.0pt;text-align:left;color:#000000;font-weight:{w};font-style:normal"'
+
+    def appearance(rect, colour, quads):
+        """Appearance stream (what readers draw): the highlight boxes in multiply mode, or a note icon."""
+        x0, y0, x1, y1 = rect
+        if quads:
+            ops = ["/GS0 gs", "{:.3f} {:.3f} {:.3f} rg".format(*colour)]
+            for k in range(0, len(quads), 8):
+                q = quads[k:k + 8]
+                ops.append(f"{q[4]:.2f} {q[5]:.2f} {q[2] - q[0]:.2f} {q[1] - q[5]:.2f} re f")
+            res = DictionaryObject({NameObject("/ExtGState"): DictionaryObject({NameObject("/GS0"): DictionaryObject({
+                NameObject("/Type"): NameObject("/ExtGState"), NameObject("/BM"): NameObject("/Multiply"),
+                NameObject("/CA"): FloatObject(1), NameObject("/ca"): FloatObject(1)})})})
+        else:  # a filled speech-bubble square with a border, drawn in the rating colour
+            w, h = x1 - x0, y1 - y0
+            ops = ["{:.3f} {:.3f} {:.3f} rg 0 0 0 RG 0.6 w".format(*colour), f"0.5 0.5 {w - 1:.2f} {h - 1:.2f} re B",
+                   f"3 {h * 0.65:.2f} m {w - 3:.2f} {h * 0.65:.2f} l 3 {h * 0.45:.2f} m {w - 3:.2f} {h * 0.45:.2f} l S"]
+            res = DictionaryObject()
+        s = StreamObject()
+        s.set_data("\n".join(ops).encode())
+        s.update({NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Form"),
+                  NameObject("/BBox"): ArrayObject([FloatObject(v) for v in ((x0, y0, x1, y1) if quads else (0, 0, x1 - x0, y1 - y0))]),
+                  NameObject("/Resources"): res})
+        return writer._add_object(s)
+
     def add(page_no, subtype, rect, f, quads=None):
         lines = comment_lines(f)
         plain = "\n".join(f"{a} {b}" for a, b in lines)
         rich = ('<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" '
-                'xfa:APIVersion="Acrobat:11.0.0" xfa:spec="2.0.2">'
-                + "".join(f"<p><b>{escape(a)}</b> {escape(b)}</p>" for a, b in lines) + "</body>")
+                'xfa:APIVersion="Acrobat:23.0.0" xfa:spec="2.0.2">'
+                + "".join(f'<p dir="ltr"><span dir="ltr" {rc_style.format(w="bold")}>{escape(a)}</span>'
+                          f'<span dir="ltr" {rc_style.format(w="normal")}> {escape(b)}</span></p>' for a, b in lines) + "</body>")
+        colour = COLOURS.get(f.get("severity"), (1, 1, 0))
         d = DictionaryObject({
             NameObject("/Type"): NameObject("/Annot"), NameObject("/Subtype"): NameObject(subtype),
             NameObject("/Rect"): ArrayObject([FloatObject(x) for x in rect]),
             NameObject("/Contents"): TextStringObject(plain), NameObject("/RC"): TextStringObject(rich),
-            NameObject("/T"): TextStringObject(author), NameObject("/Subj"): TextStringObject(f"{f.get('severity')}: {f.get('clause')}"),
-            NameObject("/C"): ArrayObject([FloatObject(c) for c in COLOURS.get(f.get("severity"), (1, 1, 0))]),
-            NameObject("/F"): NumberObject(4),
+            NameObject("/T"): TextStringObject(author), NameObject("/Subj"): TextStringObject("Comment"),
+            NameObject("/NM"): TextStringObject(str(uuid.uuid4())),
+            NameObject("/M"): TextStringObject(now), NameObject("/CreationDate"): TextStringObject(now),
+            NameObject("/C"): ArrayObject([FloatObject(c) for c in colour]),
+            NameObject("/CA"): FloatObject(1), NameObject("/F"): NumberObject(4),
         })
         if quads:
             d[NameObject("/QuadPoints")] = ArrayObject([FloatObject(x) for x in quads])
         else:
             d[NameObject("/Name")] = NameObject("/Comment")
-        writer.add_annotation(page_number=page_no - 1, annotation=d)
+            d[NameObject("/Open")] = BooleanObject(False)
+        d[NameObject("/AP")] = DictionaryObject({NameObject("/N"): appearance(rect, colour, quads)})
+        parent = writer.add_annotation(page_number=page_no - 1, annotation=d)
+        pw = float(writer.pages[page_no - 1].mediabox.width)
+        top = max(rect[3], 200)
+        pop = Popup(rect=(pw - 200, top - 120, pw, top), parent=parent, open=False)
+        pop[NameObject("/F")] = NumberObject(28)  # print, no zoom, no rotate: as Acrobat writes pop-ups
+        writer.add_annotation(page_number=page_no - 1, annotation=pop)
 
     for f in review.get("findings", []):
         q = f.get("quote") or ""

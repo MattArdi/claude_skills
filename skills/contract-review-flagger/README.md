@@ -153,7 +153,7 @@ A copy of the contract (PDF or Word, same format as the original) with every quo
 - Severity is C, H, M or L. The Issue line is the finding's first (most important) point; the full list is on the Findings sheet.
 - In a PDF, each passage is highlighted in its rating's colour (red Critical, orange High, yellow Medium, blue Low). Pages that are only a picture, such as scanned annexes, get a note in the left margin instead.
 - A PDF that was signed electronically keeps its original signed content; viewers may show that comments were added after signing.
-- The comments show the name "Contract review" unless another name is asked for. Anyone can reply to, resolve or delete them. Whether Word lets someone else edit a comment depends on the Word version: copy the text into a new comment to make it your own.
+- The comments show the name "Contract review" unless another name is asked for. Each PDF comment is built the way Adobe Acrobat builds its own (a pop-up note, a unique ID, dates and a drawn highlight), so it can be opened, edited, replied to or deleted in Acrobat or Acrobat Reader. Browser viewers such as Chrome's cannot edit comments at all. Whether Word lets someone else edit a comment depends on the Word version: copy the text into a new comment to make it your own.
 
 ## Good to know
 
