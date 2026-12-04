@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Copy the contract with one comment per flagged quote, so reviewers see each finding where it applies.
+
+Usage: annotate_contract.py <contract.pdf|.docx> <review.json> <out.pdf|.docx> [--author NAME]
+
+Every finding with a real quote (not a placeholder such as "(clause absent)") becomes a comment anchored on each
+excerpt of its quote ('...' separates excerpts), formatted:
+    Severity: C|H|M|L      (Critical, High, Medium, Low)
+    Issue: the finding's first Issue point
+    Action: the finding's Action
+with the three labels in bold (Word comments; rich text in PDF viewers that support it, plain text elsewhere).
+
+PDF: each excerpt is highlighted and the comment sits on the highlight. Word positions come from `pdftotext
+-bbox-layout`. A page with no text layer (scanned or image-only) gets a sticky note in the left margin instead,
+saying the quote is on that page. The copy is written as an incremental update, so an existing digital signature
+still covers the original bytes; viewers may say the document changed after signing.
+DOCX: a Word comment is anchored on the quoted words; when the words cannot be isolated, on the whole paragraph.
+The author is the label shown on each comment (default "Contract review"). Anyone can delete or resolve the comments;
+whether Word lets another user edit them depends on the Word version (see README).
+Prints one line per quote that could not be placed, then a count. Nothing leaves the machine.
+"""
+import html
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+SEV_LETTER = {"Critical": "C", "High": "H", "Medium": "M", "Low": "L"}
+SEP = re.compile(r"(?:^|\s)(?:\.\.\.|…)(?=\s|$)")
+COLOURS = {"Critical": (0.96, 0.55, 0.55), "High": (0.98, 0.78, 0.45), "Medium": (1.0, 0.93, 0.45), "Low": (0.70, 0.85, 0.97)}
+
+
+def points(v):
+    if isinstance(v, list): return [str(x).strip() for x in v if str(x).strip()]
+    return [v.strip()] if isinstance(v, str) and v.strip() else []
+
+
+def comment_lines(f):
+    """[(label, text)] for the comment body."""
+    issue = points(f.get("issue"))
+    action = points(f.get("action"))
+    return [("Severity:", SEV_LETTER.get(f.get("severity"), f.get("severity") or "")),
+            ("Issue:", issue[0] if issue else ""),
+            ("Action:", " ".join(action))]
+
+
+def excerpts(quote):
+    return [s.strip() for s in SEP.split(quote.replace("**", "")) if s.strip()]
+
+
+def tokens(text):
+    """Lower-case alphanumeric tokens; curly quotes and dashes are ignored."""
+    return [t for t in re.split(r"[^0-9a-z]+", text.lower().replace("’", "'").replace("'", "")) if t]
+
+
+def pages_in(where):
+    """Page numbers named in a Where cell: '21.6 (p. 7); Annex B (p. 15)' -> [7, 15]."""
+    out = []
+    for m in re.finditer(r"\bpp?\.\s*([\d,\s–-]+)", where or ""):
+        for part in re.split(r"[,\s]+", m.group(1)):
+            if re.fullmatch(r"\d+[–-]\d+", part):
+                a, b = map(int, re.split(r"[–-]", part)); out += list(range(a, b + 1))
+            elif part.isdigit():
+                out.append(int(part))
+    return out
+
+
+# ---------------------------------------------------------------- PDF
+def pdf_words(pdf):
+    """{page: (height, [(token, x0, y0, x1, y1, line_id)])} from pdftotext -bbox-layout (y measured from the top)."""
+    xml = subprocess.run(["pdftotext", "-bbox-layout", pdf, "-"], capture_output=True, text=True).stdout
+    pages = {}
+    for n, pm in enumerate(re.finditer(r'<page width="([\d.]+)" height="([\d.]+)">(.*?)</page>', xml, re.S), 1):
+        words, line_id = [], 0
+        for lm in re.finditer(r"<line [^>]*>(.*?)</line>", pm.group(3), re.S):
+            line_id += 1
+            for wm in re.finditer(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</word>', lm.group(1)):
+                for t in tokens(html.unescape(wm.group(5))):
+                    words.append((t, *map(float, wm.groups()[:4]), line_id))
+        pages[n] = (float(pm.group(2)), words)
+    return pages
+
+
+def find_span(words, want):
+    """(start, end) indexes in words matching the token list want; exact first, then by its first and last tokens."""
+    seq = [w[0] for w in words]
+    n = len(want)
+    if not n: return None
+    for i in range(len(seq) - n + 1):
+        if seq[i:i + n] == want:
+            return i, i + n - 1
+    k = min(6, n)
+    head, tail = want[:k], want[-k:]
+    for i in range(len(seq) - k + 1):
+        if seq[i:i + k] != head: continue
+        for j in range(i + k - 1, min(len(seq), i + 3 * n + 20)):
+            if j - k + 1 >= i and seq[j - k + 1:j + 1] == tail:
+                return i, j
+    return None
+
+
+def pdf_annotate(src, review, out, author):
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject, NameObject, NumberObject, TextStringObject)
+    reader = PdfReader(src)
+    try:
+        writer = PdfWriter(src, incremental=True)
+    except TypeError:  # older pypdf: full rewrite
+        writer = PdfWriter(clone_from=reader)
+    words = pdf_words(src)
+    missed, placed, notes = [], 0, {}
+
+    def add(page_no, subtype, rect, f, quads=None):
+        lines = comment_lines(f)
+        plain = "\n".join(f"{a} {b}" for a, b in lines)
+        rich = ('<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" '
+                'xfa:APIVersion="Acrobat:11.0.0" xfa:spec="2.0.2">'
+                + "".join(f"<p><b>{escape(a)}</b> {escape(b)}</p>" for a, b in lines) + "</body>")
+        d = DictionaryObject({
+            NameObject("/Type"): NameObject("/Annot"), NameObject("/Subtype"): NameObject(subtype),
+            NameObject("/Rect"): ArrayObject([FloatObject(x) for x in rect]),
+            NameObject("/Contents"): TextStringObject(plain), NameObject("/RC"): TextStringObject(rich),
+            NameObject("/T"): TextStringObject(author), NameObject("/Subj"): TextStringObject(f"{f.get('severity')}: {f.get('clause')}"),
+            NameObject("/C"): ArrayObject([FloatObject(c) for c in COLOURS.get(f.get("severity"), (1, 1, 0))]),
+            NameObject("/F"): NumberObject(4),
+        })
+        if quads:
+            d[NameObject("/QuadPoints")] = ArrayObject([FloatObject(x) for x in quads])
+        else:
+            d[NameObject("/Name")] = NameObject("/Comment")
+        writer.add_annotation(page_number=page_no - 1, annotation=d)
+
+    for f in review.get("findings", []):
+        q = f.get("quote") or ""
+        if not q or q.startswith("("):
+            continue
+        prefer = pages_in(f.get("where"))
+        for ex in excerpts(q):
+            want = tokens(ex)
+            hit = None
+            # a list label ("e.", "b.", "21.6") is often laid out apart from its text: retry without it
+            tries = [want] + [want[k:] for k in (1, 2) if len(want) > k + 3 and all(len(x) <= 3 for x in want[:k])]
+            for w in tries:
+                for p in prefer + [p for p in words if p not in prefer]:
+                    if p in words and (span := find_span(words[p][1], w)):
+                        hit = (p, span); break
+                if hit: break
+            if not hit:
+                blank = [p for p in prefer if p in words and len(words[p][1]) < 40]  # image page: no text to anchor on
+                if blank:
+                    p = blank[0]
+                    k = notes.get(p, 0); notes[p] = k + 1
+                    h = words[p][0]
+                    add(p, "/Text", [6, h - 60 - 22 * k, 24, h - 42 - 22 * k], f)
+                    placed += 1
+                else:
+                    missed.append(f"{f.get('clause')} ({f.get('where')}): {ex[:70]!r}")
+                continue
+            p, (i, j) = hit
+            h, ws = words[p]
+            quads, xs, ys = [], [], []
+            by_line = {}
+            for w in ws[i:j + 1]:
+                by_line.setdefault(w[5], []).append(w)
+            for ln in by_line.values():
+                x0, x1 = min(w[1] for w in ln), max(w[3] for w in ln)
+                top, bot = h - min(w[2] for w in ln), h - max(w[4] for w in ln)
+                quads += [x0, top, x1, top, x0, bot, x1, bot]
+                xs += [x0, x1]; ys += [top, bot]
+            add(p, "/Highlight", [min(xs), min(ys), max(xs), max(ys)], f, quads)
+            placed += 1
+    with open(out, "wb") as fh:
+        writer.write(fh)
+    return placed, missed
+
+
+# ---------------------------------------------------------------- DOCX
+def docx_annotate(src, review, out, author):
+    import copy
+    from docx import Document
+    doc = Document(src)
+    paras = list(doc.paragraphs)
+    for t in doc.tables:
+        for row in t.rows:
+            for c in row.cells:
+                paras += c.paragraphs
+    missed, placed = [], 0
+    initials = "".join(w[0] for w in author.split()[:2]).upper() or "CR"
+
+    def split_run(run, at):
+        """Split run at character offset at; return the new right-hand run."""
+        text = run.text
+        new = copy.deepcopy(run._r)
+        run._r.addnext(new)
+        run.text = text[:at]
+        from docx.text.run import Run
+        right = Run(new, run._parent)
+        right.text = text[at:]
+        return right
+
+    def runs_for(p, start, end):
+        runs, pos = list(p.runs), 0
+        out = []
+        for r in runs:
+            a, b = pos, pos + len(r.text)
+            pos = b
+            if b <= start or a >= end or not r.text:
+                continue
+            if a < start:
+                r = split_run(r, start - a); a = start
+            if b > end:
+                split_run(r, end - a)
+            out.append(r)
+        return out
+
+    def quotes(s):  # one character for one, so offsets into the paragraph text stay valid
+        return s.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+
+    for f in review.get("findings", []):
+        q = f.get("quote") or ""
+        if not q or q.startswith("("):
+            continue
+        for ex in excerpts(q):
+            target = None
+            rx = re.compile(r"\s+".join(re.escape(w) for w in quotes(ex).split()))
+            for p in paras:
+                m = rx.search(quotes(p.text)) if p.runs else None
+                if m:
+                    target = runs_for(p, m.start(), m.end()); break
+            if not target:
+                wt = tokens(ex)
+                for p in paras:
+                    pt = tokens(p.text)
+                    if wt and any(pt[i:i + len(wt)] == wt for i in range(len(pt) - len(wt) + 1)) and p.runs:
+                        target = list(p.runs); break
+            if not target:
+                missed.append(f"{f.get('clause')} ({f.get('where')}): {ex[:70]!r}")
+                continue
+            c = doc.add_comment(target, text="", author=author, initials=initials)
+            cp = c.paragraphs[0]
+            for k, (label, body) in enumerate(comment_lines(f)):
+                if k: cp = c.add_paragraph()
+                cp.add_run(label + " ").bold = True
+                cp.add_run(body)
+            placed += 1
+    doc.save(out)
+    return placed, missed
+
+
+def main(argv):
+    author = "Contract review"
+    if "--author" in argv:
+        i = argv.index("--author"); author = argv[i + 1]; argv = argv[:i] + argv[i + 2:]
+    src, rev, out = argv[:3]
+    review = json.load(open(rev))
+    ext = Path(src).suffix.lower()
+    if ext == ".pdf":
+        placed, missed = pdf_annotate(src, review, out, author)
+    elif ext == ".docx":
+        placed, missed = docx_annotate(src, review, out, author)
+    else:
+        sys.exit(f"annotate_contract.py: {ext} files are not supported; only PDF and DOCX")
+    for m in missed:
+        print("NOT PLACED", m)
+    print(f"wrote {out}: {placed} comments, {len(missed)} quotes not placed")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

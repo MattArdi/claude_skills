@@ -32,10 +32,11 @@ Scope today: English contracts where Start2 delivers a service or programme (ser
 | `scripts/match_entities.py` | Finds known Start2 entities in the text. |
 | `scripts/validate_review.py` | Schema, severity and quote checks on `review.json`. |
 | `scripts/build_review_workbook.py` | `review.json` to the review workbook; fills Suggested language from the standards and renders **bold** in quotes. |
+| `scripts/annotate_contract.py` | Copy of the contract (PDF or DOCX) with one comment per flagged quote: severity letter, first Issue point, Action. |
 | `scripts/suggest_language.py` | Start2 standard language for clause IDs, with the contract's party names (`--terms`). |
 | `scripts/parse_standards.py`, `assemble_agreement.py` | Rebuild `standards.json` and the assembled agreement after the workbook changes. |
 
-Needs `poppler-utils` (`pdftotext`, `pdftoppm`, `pdfinfo`) and Python `openpyxl`.
+Needs `poppler-utils` (`pdftotext`, `pdftoppm`, `pdfinfo`) and Python `openpyxl`; `annotate_contract.py` also needs `pypdf` (PDF) or `python-docx` 1.2 or later (DOCX).
 
 ## Workflow
 
@@ -79,8 +80,12 @@ Fix every ERROR. Read every WARN: name the rubric section 4a row or an "Override
 ### 6. Build and deliver
 ```
 python3 S/scripts/build_review_workbook.py S/references/standards.json W/review.json W/<contract>_review.xlsx
+python3 S/scripts/annotate_contract.py <contract> W/review.json W/<contract>_annotated.<pdf|docx> [--author "<name>"]
 ```
-Hand over the workbook with a short message: role guess and basis, counts by severity, the number of findings to confirm (Critical, High and client clauses), the three to five items that matter most, the documents not supplied, and anything uncertain (scanned pages, role guess, items needing a person). Counts and the to-confirm line are formulas in the workbook; state them as the workbook will show them.
+The annotated copy puts every flagged quote in the contract as a comment, formatted with bold labels:
+**Severity:** C, H, M or L / **Issue:** the first Issue point / **Action:** the Action. In a PDF each quoted passage is highlighted in its severity colour with the comment on it; on a page with no text layer, a note in the left margin carries it. A signed PDF is updated incrementally, so the original signed bytes are kept. The comment author defaults to "Contract review"; use `--author` when the user asks for a name. Fix every quote the script reports as not placed (usually a quote that differs from the page text), or say so in the hand-over.
+
+Hand over the workbook and the annotated copy with a short message: role guess and basis, counts by severity, the number of findings to confirm (Critical, High and client clauses), the three to five items that matter most, the documents not supplied, and anything uncertain (scanned pages, role guess, items needing a person). Counts and the to-confirm line are formulas in the workbook; state them as the workbook will show them.
 
 ## Rules
 - No quote, no finding. Quote full sentences and bold the critical words. Scanned quotes are transcriptions: say so.

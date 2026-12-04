@@ -36,7 +36,7 @@ It works on English contracts where Start2 delivers a service or programme. The 
    After your reply it does not stop to ask anything else.
 3. **The tool reads the whole contract.** It compares every clause with Start2's standards, checks clauses the client may have added against Start2's playbook, runs 12 document checks, and goes over the money terms.
 4. **It checks its own work.** Every quote is matched word for word against the contract, and the ratings are checked against the rating rules.
-5. **You receive the workbook,** with a short summary of the most important points.
+5. **You receive the workbook and an annotated copy of the contract,** with a short summary of the most important points.
 
 Every contract is treated as not yet signed, so every action is a change to ask for before signing. Legal terms are always explained in plain words; say so in your request if you do not want that.
 
@@ -141,6 +141,19 @@ Every outside document the contract relies on that was not attached, such as gen
 | Governs | What the contract says the document covers. |
 | Effect on this review | Which issues could not be fully checked without it. |
 | Action | How to get it and what to check once you have it. |
+
+## Annotated contract
+
+A copy of the contract (PDF or Word, same format as the original) with every quoted passage from the Findings sheet marked as a comment, so the issues can be read in place:
+
+> **Severity:** H
+> **Issue:** Paid 30 days after delivery and invoice; standard is 7 days.
+> **Action:** Ask Canada for 50% payment on signing, due within 7 days.
+
+- Severity is C, H, M or L. The Issue line is the finding's first (most important) point; the full list is on the Findings sheet.
+- In a PDF, each passage is highlighted in its rating's colour (red Critical, orange High, yellow Medium, blue Low). Pages that are only a picture, such as scanned annexes, get a note in the left margin instead.
+- A PDF that was signed electronically keeps its original signed content; viewers may show that comments were added after signing.
+- The comments show the name "Contract review" unless another name is asked for. Anyone can reply to, resolve or delete them. Whether Word lets someone else edit a comment depends on the Word version: copy the text into a new comment to make it your own.
 
 ## Good to know
 
