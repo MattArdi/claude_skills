@@ -149,6 +149,33 @@
     </dataset>
   </sources>
 
+  <scraping_tests date="2026-12-08" method="Playwright headless Chromium; requests made from inside the loaded page session; no login">
+    <route id="koneps_list">
+      <page>www.g2b.go.kr, menu 입찰 &gt; 입찰공고 &gt; 입찰공고목록</page>
+      <endpoint>POST /pn/pnp/pnpe/BidPbac/selectBidPbacScrollTypeList.do (JSON body dlBidPbancLstM)</endpoint>
+      <filters>bidPbancNm (title), fromBidDt/toBidDt, work type, notice type, agency, recordCountPerPage, startIndex/endIndex</filters>
+      <results>
+        <r>Keyword 창업, last 30 days: 139 notices across goods, services, construction and private-sector notices.</r>
+        <r>Date range over 1 year rejected: HTTP 422, "검색 가능 기간은 최대 1년 입니다".</r>
+        <r>History available back to at least 2015 (창업, calendar 2015 returned results).</r>
+        <r>1,000 rows per page accepted (about 25 to 28 seconds). Paging with startIndex works. The nextRowYn flag reads "N" even when more rows exist, so page until a page returns fewer rows than requested.</r>
+        <r>Keyword 액셀러레이팅, calendar 2024: 49 notices.</r>
+      </results>
+      <fields>Notice number and revision, title, work type, status, ordering and demand agency, posting date and deadline (one field, HTML-encoded), award method, budget, estimated price. Also the procurement officer's name and the caller's IP address.</fields>
+    </route>
+    <route id="datahub_report">
+      <page>data.g2b.go.kr report UI-ADOFAA-010R (입찰공고 내역), opened as a MicroStrategy report under a shared guest user</page>
+      <filters>Notice date range (maximum 12 months), notice title, notice number, work type, procurement method, bid status, demand agency, agency region, licence and item restrictions, latest revision only (Y/N)</filters>
+      <export>CSV, Excel and PDF buttons. CSV is UTF-16LE, tab-delimited, preceded by a block listing the search conditions.</export>
+      <results>
+        <r>Keyword 액셀러레이팅, calendar 2024: 47 rows exported, 53 columns.</r>
+        <r>Columns add award data not in the KONEPS list: winning company (낙찰업체), winning bid amount and rate, number of bidders, base and planned price, contract law and clause, region and licence restrictions.</r>
+        <r>Winner filled for 26 of 47 rows (status 낙찰자선정); others were failed, opened or still marked as open.</r>
+      </results>
+    </route>
+    <reliability>The proxy returned 502 "upstream request failed" on roughly half of first page loads for both sites, and on the SSO redirect. Retrying after 20 seconds succeeded each time. Any automation needs retries.</reliability>
+  </scraping_tests>
+
   <recommended_design>
     <step n="1">Weekly scheduled pull: PPS bid-notice API (rank 1 or 3) for the previous 7 days, all service notices plus 기타; K-Startup announcements; bizinfo notices.</step>
     <step n="2">Local classification on title (and attachment names where available) with a maintained keyword list: 창업, 스타트업, 액셀러레이팅, 엑셀러레이팅, 액셀러레이터, 보육, 육성, 사업화, 오픈이노베이션, 예비창업, 초기창업, 창업도약, 벤처, 투자유치, IR, 데모데이, 멘토링, 글로벌 진출. Store the full weekly pull, not only matches, so the classifier can be re-run.</step>
