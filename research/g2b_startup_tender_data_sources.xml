@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<report title="data.go.kr catalog review: sources for a time series of Korean startup-support tenders" date="2026-12-08">
+
+  <scope>
+    <goal>Identify public datasets that allow a recurring pull of tenders for startups, startup support and acceleration, and a historical backfill for time-series analysis.</goal>
+    <method>Keyword search of the data.go.kr catalog (selectDataSetList.do) across API, file and standard dataset types, then review of each candidate's detail page (embedded API spec, traffic quota, licence, update cycle).</method>
+    <keywords>입찰공고, 나라장터, 낙찰, 사전규격, 계약, 조달, 창업, 창업지원, 스타트업, 액셀러레이터, 사업공고, K-Startup, 창업보육, 벤처, 지원사업</keywords>
+    <result>2,226 unique datasets returned; 26 national-level datasets from 조달청 (PPS), 창업진흥원 (KISED) and 중소벤처기업부 (MSS) are relevant. Most of the rest are tender files from individual public bodies or local governments.</result>
+    <raw_results>/tmp/claude-0/s/929234180533/scratchpad/catalog/results.json (temporary)</raw_results>
+  </scope>
+
+  <distinction>
+    <stream id="A" name="Procurement tenders to deliver startup programmes">Public bodies buy accelerator, incubation, mentoring and programme-operation services through 나라장터 (g2b). Typical titles: 창업기업 육성 프로그램 운영 용역, 액셀러레이팅, 보육, 사업화 지원. These are mostly 용역 (services) notices. This is the stream an accelerator bids into.</stream>
+    <stream id="B" name="Startup support programme announcements">Grant, voucher and programme calls aimed at startups, plus calls for operating institutions (주관기관 모집). Published on K-Startup and 기업마당 (bizinfo), not as g2b tenders. Many operator selections happen here instead of on g2b.</stream>
+    <implication>A complete time series needs both streams. Using g2b alone misses operator calls run through KISED and MSS programme notices.</implication>
+  </distinction>
+
+  <sources stream="A">
+
+    <dataset rank="1" pk="15129394" type="openapi">
+      <name>조달청_나라장터 입찰공고정보서비스</name>
+      <url>https://www.data.go.kr/data/15129394/openapi.do</url>
+      <endpoint>apis.data.go.kr/1230000/ad/BidPublicInfoService02</endpoint>
+      <key_operations>
+        <op id="getBidPblancListInfoServcPPSSrch02">Service (용역) tenders by g2b search criteria</op>
+        <op id="getBidPblancListInfoThngPPSSrch02">Goods (물품)</op>
+        <op id="getBidPblancListInfoCnstwkPPSSrch02">Construction (공사)</op>
+        <op id="getBidPblancListInfoFrgcptPPSSrch02">Foreign procurement (외자)</op>
+        <op id="getBidPblancListInfoEtcPPSSrch02">Other notices (기타)</op>
+        <op id="getBidPblancListInfoChgHstryServc02">Change history for service notices</op>
+        <op id="getBidPblancListInfoAtchFileInfo02">Attachment file info</op>
+      </key_operations>
+      <filters>inqryDiv, inqryBgnDt, inqryEndDt (YYYYMMDDHHMM), bidNtceNm (notice title), ntceInsttCd/Nm, dminsttCd/Nm, indstrytyCd/Nm, presmptPrceBgn/End, dtilPrdctClsfcNo</filters>
+      <constraints>
+        <item>Query period limited to 7 days per request since 2026-11-10 (previously 1 month), per the service notice on the detail page.</item>
+        <item>Traffic quota: development account 1,000 requests; operating account can be raised by registering a use case.</item>
+        <item>Each operation covers only one work type; a service tender is returned only by the service operation.</item>
+      </constraints>
+      <licence>Free, no usage restriction, automatic approval.</licence>
+      <use>Primary source for the recurring weekly pull. Pull all service notices per 7-day window and classify locally rather than relying on the bidNtceNm filter.</use>
+    </dataset>
+
+    <dataset rank="2" pk="15053346" type="file">
+      <name>조달청_입찰공고 내역</name>
+      <url>https://www.data.go.kr/data/15053346/fileData.do</url>
+      <delivery>Report generator at data.g2b.go.kr (조달데이터허브), report UI-ADOFAA-010R, CSV export</delivery>
+      <fields>공고명, 공고게시일자, 개찰일자, 공고기관, 낙찰자결정방법, 배정예산, 긴급공고여부, 발주계획통합번호, and others</fields>
+      <coverage>Arbitrary period; the page notes queries of 12 months or more take several minutes. Data up to D-1. Includes 나라장터 plus the in-house e-procurement systems of five bodies (한국전기연구원, 한국국토정보공사, 한국도로공사, 한국수자원공사, 방위사업청).</coverage>
+      <access_note>data.g2b.go.kr returns a "browser not supported" page to plain HTTP clients; a headless browser is required, as for www.g2b.go.kr.</access_note>
+      <use>Best route for the historical backfill: one export per year instead of 52 weekly API windows per work type.</use>
+    </dataset>
+
+    <dataset rank="3" pk="15058815" type="openapi">
+      <name>조달청_나라장터 공공데이터개방표준서비스</name>
+      <url>https://www.data.go.kr/data/15058815/openapi.do</url>
+      <endpoint>apis.data.go.kr/1230000/ao/PubDataOpnStdService</endpoint>
+      <key_operations>getDataSetOpnStdBidPblancInfo (bid notices), getDataSetOpnStdScsbidInfo (awards), getDataSetOpnStdCntrctInfo (contracts)</key_operations>
+      <constraints>Bid notices: 7-day window. Contracts: 1-day window (both changed 2026-11-10). Quota: development account 10,000.</constraints>
+      <use>Simpler, standardised schema covering all work types in one call; higher quota than rank 1. A good alternative for the weekly pull if its fields are enough.</use>
+    </dataset>
+
+    <dataset rank="4" pk="15129397" type="openapi">
+      <name>조달청_나라장터 낙찰정보서비스</name>
+      <url>https://www.data.go.kr/data/15129397/openapi.do</url>
+      <endpoint>apis.data.go.kr/1230000/as/ScsbidInfoService</endpoint>
+      <use>Award results (winner, number of bidders, failed tenders). Gives competitor and win-rate analysis for the tenders found in rank 1. 7-day window.</use>
+    </dataset>
+
+    <dataset rank="5" pk="15129427" type="openapi">
+      <name>조달청_나라장터 계약정보서비스</name>
+      <url>https://www.data.go.kr/data/15129427/openapi.do</url>
+      <endpoint>apis.data.go.kr/1230000/ao/CntrctInfoService</endpoint>
+      <use>Contract values and contractors. 7-day window.</use>
+    </dataset>
+
+    <dataset rank="6" pk="15129437" type="openapi">
+      <name>조달청_나라장터 사전규격정보서비스</name>
+      <url>https://www.data.go.kr/data/15129437/openapi.do</url>
+      <endpoint>apis.data.go.kr/1230000/ao/HrcspSsstndrdInfoService</endpoint>
+      <use>Pre-specifications published before the tender. A leading indicator that gives several days' notice.</use>
+    </dataset>
+
+    <dataset rank="7" pk="15129462" type="openapi">
+      <name>조달청_나라장터 발주계획현황서비스</name>
+      <url>https://www.data.go.kr/data/15129462/openapi.do</url>
+      <endpoint>apis.data.go.kr/1230000/ao/OrderPlanSttusService</endpoint>
+      <filters>orderBgnYm, orderEndYm, orderInsttNm, bizNm (project name), prcrmntMethd</filters>
+      <use>Annual and quarterly procurement plans with budget and planned timing. The earliest signal; useful for forecasting.</use>
+    </dataset>
+
+    <dataset rank="8" pk="15050832" type="file">
+      <name>조달청_입찰공고 기업별 투찰 및 계약내역</name>
+      <url>https://www.data.go.kr/data/15050832/fileData.do</url>
+      <delivery>data.g2b.go.kr report UI-ADOFAA-011R</delivery>
+      <use>Every bidder's bid amount and rank per tender. For historical competitor analysis.</use>
+    </dataset>
+
+    <dataset rank="9" pk="15174406" type="file">
+      <name>조달청_벤처나라_요청공고</name>
+      <url>https://www.data.go.kr/data/15174406/fileData.do</url>
+      <note>Purchase requests from public bodies aimed at venture firms. One-off snapshot, 60 rows (registered 2026-10-20). Low value for a time series.</note>
+    </dataset>
+
+    <dataset rank="context" pk="15095112" type="file">
+      <name>조달청_소관구분별 창업기업 계약 실적통계</name>
+      <url>https://www.data.go.kr/data/15095112/fileData.do</url>
+      <note>Monthly aggregate of contracts won by startup companies, by institution type. It measures startups as suppliers, not tenders for startup support. Useful only as a context series.</note>
+    </dataset>
+  </sources>
+
+  <sources stream="B">
+
+    <dataset rank="1" pk="15125364" type="openapi">
+      <name>창업진흥원_K-Startup(사업소개,사업공고,콘텐츠 등)_조회서비스</name>
+      <url>https://www.data.go.kr/data/15125364/openapi.do</url>
+      <endpoint>apis.data.go.kr/B552735/kisedKstartupService02</endpoint>
+      <key_operations>
+        <op id="getAnnouncementInformation02">Support programme announcements (지원사업 공고 정보)</op>
+        <op id="getBusinessInformation02">Programme descriptions: budget, scale, operating institution, process; filter cond[biz_yr::EQ] for year</op>
+        <op id="getStatisticalInformation02">Startup statistics reports</op>
+      </key_operations>
+      <constraints>Quota: development account 10,000.</constraints>
+      <use>Core source for stream B. getBusinessInformation02 by year gives an annual series of programme budgets and operators.</use>
+    </dataset>
+
+    <dataset rank="2" pk="15157820" type="openapi">
+      <name>중소벤처기업부_중소기업 지원사업 공고 조회 서비스 (기업마당)</name>
+      <url>https://www.data.go.kr/data/15157820/openapi.do</url>
+      <endpoint>apis.data.go.kr/1421000/bizinfo/pblancBsnsService</endpoint>
+      <coverage>Support programme notices from central ministries, local governments and related agencies. Fields include notice title, ministry, operating institution, field, application period, target, hashtags.</coverage>
+      <constraints>Quota: development account 10,000. Licence: public work type 3 (attribution, no derivatives). Operating account requires review.</constraints>
+      <use>Widest coverage of stream B, including local-government startup programmes. Check whether the type 3 licence allows the intended analysis outputs.</use>
+    </dataset>
+
+    <dataset rank="3" pk="15113297" type="openapi">
+      <name>중소벤처기업부_사업공고</name>
+      <url>https://www.data.go.kr/data/15113297/openapi.do</url>
+      <endpoint>apis.data.go.kr/1421000/mssBizService_v2 (origin www.mss.go.kr/dataapi/openApiBiz_v2.jsp)</endpoint>
+      <filters>startDate, endDate (YYYY-MM-DD, by notice registration date)</filters>
+      <constraints>Quota: development account 100. No query-window limit stated on the page.</constraints>
+      <use>The MSS's own notices. A long date range may allow a historical backfill in a few calls.</use>
+    </dataset>
+
+    <dataset rank="4" pk="15125366" type="openapi">
+      <name>창업진흥원_정부지원사업_주관기관_정보</name>
+      <url>https://www.data.go.kr/data/15125366/openapi.do</url>
+      <endpoint>apis.data.go.kr/B552735/kisedPmsService</endpoint>
+      <use>Institutions that have run KISED programmes (location, type, programme, year). Identifies competing accelerators and incumbents.</use>
+    </dataset>
+  </sources>
+
+  <recommended_design>
+    <step n="1">Weekly scheduled pull: PPS bid-notice API (rank 1 or 3) for the previous 7 days, all service notices plus 기타; K-Startup announcements; bizinfo notices.</step>
+    <step n="2">Local classification on title (and attachment names where available) with a maintained keyword list: 창업, 스타트업, 액셀러레이팅, 엑셀러레이팅, 액셀러레이터, 보육, 육성, 사업화, 오픈이노베이션, 예비창업, 초기창업, 창업도약, 벤처, 투자유치, IR, 데모데이, 멘토링, 글로벌 진출. Store the full weekly pull, not only matches, so the classifier can be re-run.</step>
+    <step n="3">Historical backfill: annual CSV exports from data.g2b.go.kr report UI-ADOFAA-010R via a headless browser; for stream B, MSS 사업공고 by long date range and K-Startup getBusinessInformation02 by year.</step>
+    <step n="4">Enrichment: join award (15129397) and contract (15129427) data on the bid notice number to add winners and values.</step>
+    <step n="5">Storage keyed on bid notice number plus revision (차수), to deduplicate amended and cancelled notices.</step>
+  </recommended_design>
+
+  <risks>
+    <risk>PPS cut the API query window from 1 month to 7 days on 2026-11-10 to reduce load. Further cuts are possible; a backfill through the API is costly and may break.</risk>
+    <risk>The title filter (bidNtceNm) misses tenders with generic titles. Local classification over the full pull is more reliable but uses more quota.</risk>
+    <risk>Development quota for rank 1 is 1,000 requests. Paging through a full week of service notices may need many requests; this volume has not been measured.</risk>
+    <risk>Bodies using their own e-procurement systems (for example KEPCO, LH) are only partly covered. The file export covers five such systems; the API coverage of them was not verified.</risk>
+    <risk>data.g2b.go.kr and www.g2b.go.kr block non-browser clients; a headless-browser export depends on the page layout and will break when the site changes.</risk>
+    <risk>Not verified in this review: request parameters for getAnnouncementInformation02 and pblancBsnsService (the catalog page exposes only the first operation's parameters), the start year of historical coverage for each source, and response volumes. Each needs a live call with a service key.</risk>
+  </risks>
+
+  <prerequisites>
+    <item>A data.go.kr account and use applications for 15129394 (or 15058815), 15125364, 15157820, 15113297. Development use is approved automatically for all four; one service key covers every approved API.</item>
+    <item>The key is sent as a serviceKey query parameter, so it must be stored as an environment variable or in the task's settings, not through the header-based credential form.</item>
+    <item>Network access: www.g2b.go.kr, apis.data.go.kr and www.data.go.kr are allowed in this environment. data.g2b.go.kr, sso.g2b.go.kr and nidapi.k-startup.go.kr responded during this review.</item>
+  </prerequisites>
+
+</report>
